@@ -103,11 +103,12 @@ private fun SiteSummary(site: Site, place: Int, status: Status, remote: Remote, 
 internal fun Activity(site: Site) {
     if (site.activity != "idle") Working(site.activity.replaceFirstChar(Char::uppercase) + "\u2026", site.percent)
     site.available?.let { Text("$it is ready to install.") }
-    when (site.program?.state) {
+    // The phone usually says the same among its problems.
+    if (site.problems.isEmpty()) when (site.program?.state) {
         "needs-runner" -> Wrong("Its program needs a Runner, which somebody has to install on the phone.")
         "needs-settings" -> Wrong("It needs a few settings. Fill them in on the phone, on its admin page, or with ldh.")
-        "starting" -> Muted("Its program is starting.")
     }
+    if (site.program?.state == "starting") Muted("Its program is starting.")
     site.problems.forEach { Wrong(it) }
 }
 
