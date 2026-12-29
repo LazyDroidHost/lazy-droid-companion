@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 data class Status(
     /** The phone's clock, to tell how old the other times are. */
     val time: Long = 0,
+    /** Whether the phone serves its websites. If not, only its admin page is open. Null if the phone doesn't say. */
+    val awake: Boolean? = null,
     val app: App = App(),
     val phone: Hardware = Hardware(),
     val domain: Domain = Domain(),
@@ -59,8 +61,25 @@ data class Settings(
     val siteLogDays: Int? = null,
 )
 
+/** What LazyDroidHost needs, and what the phone has. A total of 0 means that the phone doesn't say. */
 @Serializable
-data class Usage(val cpuPercent: Double = 0.0, val memoryBytes: Long = 0, val diskBytes: Long = 0)
+data class Usage(
+    val cpuPercent: Double = 0.0,
+    val memoryBytes: Long = 0,
+    val diskBytes: Long = 0,
+    val cores: Int = 0,
+    val phoneMemoryBytes: Long = 0,
+    val phoneFreeMemoryBytes: Long = 0,
+    val phoneDiskBytes: Long = 0,
+    val phoneFreeDiskBytes: Long = 0,
+    val parts: List<Part> = emptyList(),
+)
+
+/** [kind] is site, domain, admin or shared. What can't be measured for one part is null. */
+@Serializable
+data class Part(
+    val kind: String = "", val site: String? = null, val cpuPercent: Double? = null, val memoryBytes: Long? = null, val diskBytes: Long? = null,
+)
 
 @Serializable
 data class Problem(val source: String = "", val site: String? = null, val message: String = "", val since: Long = 0, val until: Long? = null)
@@ -107,6 +126,43 @@ data class Recent(val requests: Long = 0, val visitors: Long = 0, val bytes: Lon
 /** [state] is off, needs-runner, needs-settings, starting, running or resting. */
 @Serializable
 data class Program(val state: String = "", val runner: Int? = null, val trial: Boolean = false)
+
+/** What visitors did, on all websites or on one. [sites] and [load] are only there for all. */
+@Serializable
+data class Statistics(
+    /** 24h, 7d, 30d or 12m */
+    val range: String = "",
+    /** Whether new numbers are being added. */
+    val collecting: Boolean = true,
+    val total: Numbers = Numbers(),
+    val series: List<Point> = emptyList(),
+    val pages: List<Counted> = emptyList(),
+    val missing: List<Counted> = emptyList(),
+    val referrers: List<Counted> = emptyList(),
+    val countries: List<Counted> = emptyList(),
+    val statuses: List<Counted> = emptyList(),
+    val sites: List<SiteNumbers> = emptyList(),
+    val load: List<Load> = emptyList(),
+)
+
+@Serializable
+data class Numbers(
+    val requests: Long = 0, val visitors: Long = 0, val views: Long = 0, val bytes: Long = 0, val bots: Long = 0, val errors: Long = 0,
+    val medianMs: Double? = null, val slowMs: Double? = null, val cpuMs: Long = 0,
+)
+
+@Serializable
+data class Point(val time: Long = 0, val requests: Long = 0, val visitors: Long = 0, val views: Long = 0, val bytes: Long = 0)
+
+@Serializable
+data class Counted(val name: String = "", val count: Long = 0)
+
+@Serializable
+data class SiteNumbers(val id: String = "", val name: String = "", val total: Numbers = Numbers())
+
+/** Null while the server was off. */
+@Serializable
+data class Load(val time: Long = 0, val cpuPercent: Double? = null, val memoryBytes: Long? = null)
 
 /** The [entries] from the newest to the oldest. With [more], there are older ones. */
 @Serializable

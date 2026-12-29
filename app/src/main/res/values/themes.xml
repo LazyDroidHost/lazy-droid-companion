@@ -1,7 +1,9 @@
 <resources>
-    <!-- Dark, so the window behind Compose matches the app instead of flashing white. -->
-    <style name="Theme.Companion" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/brand_background</item>
+    <style name="Theme.Companion.Base" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Follows the device until the app draws itself, so that nothing flashes. -->
+    <style name="Theme.Companion" parent="Theme.Companion.Base">
+        <item name="android:windowBackground">@color/window</item>
         <item name="android:colorAccent">@color/brand_violet</item>
     </style>
 </resources>

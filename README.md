@@ -9,17 +9,20 @@ tablet.** See how they are and what they serve, and add, update or change websit
 
 ## What it does
 
-- **Several phones.** Give each one a name, and switch between them with a tap on the name at the top.
-- **Status.** Battery, memory, storage, the version of LazyDroidHost, your own domain, and the last problems.
+- **Several phones.** Give each one a name, and switch between them with **Change phone** at the top.
+- **Start and Stop.** Wake the websites of a phone up, or put them to sleep. For this, the phone needs LazyDroidHost
+  0.1.0-beta.20 or newer.
+- **Status.** Battery, processor, memory, storage, the version of LazyDroidHost, your own domain, and the last problems.
 - **Websites.** What is live, its addresses, visits, versions, and what needs a look. Add and remove websites, install
   releases, go back to an older version, and change the settings of each.
+- **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
 - **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, or leave out bots.
-
 - **Settings of LazyDroidHost**, and its updates.
+- **Dark or light**, or whatever your device uses.
 
 Before something is removed or replaced, the app asks, and says on which phone.
 
-Not yet: statistics, the settings of web apps, the token for your own domain, and backups.
+Not yet: the settings of web apps, the token for your own domain, and backups.
 
 ## Install
 
@@ -52,4 +55,6 @@ Bug reports, fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) say
 
 ## License
 
-[BSD 3-Clause](LICENSE) © Joseph Baking
+[BSD 3-Clause](LICENSE) © Joseph Baking. The titles in the app are in the font
+[Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the
+[SIL Open Font License](design/SPACE-GROTESK-LICENSE.txt).

@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +27,13 @@ import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.data.Address
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
+import io.github.lazydroidhost.design.Header
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Page
+import io.github.lazydroidhost.design.Pose
+import io.github.lazydroidhost.design.SwitchRow
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.Wrong
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -78,7 +86,7 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         }
     }
 
-    Page({ Title(if (saved == null) "Connect to a phone" else "Edit ${saved.title}") }, back) {
+    Page({ Header(if (saved == null) "Connect to a phone" else "Edit ${saved.title}", "LazyDroid Companion", Pose.CONNECT, back = back) }) {
         if (app.store.lost && phones.all.isEmpty()) Wrong("This device can no longer read the saved phones. Connect to them again.")
         if (saved == null) {
             Muted("This app manages phones that run LazyDroidHost. In LazyDroidHost on that phone, open Connect and turn on the admin page. It shows the address and a key.")
@@ -87,7 +95,7 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         if (Address.parse(address)?.let(Address::isOpen) == true) Muted("This connection isn't encrypted. Use it only on a network you trust.")
         Secret("Key", key, saved?.key != null) { key = it }
         Field("Name, if you like", name, "attic") { name = it }
-        SwitchRow("Cloudflare Access", "Only if you put it in front of the phone. It needs a service token.", access) { access = it }
+        SwitchRow("Cloudflare Access", "Only if you put it in front of the phone. It needs a service token.", access, Symbol.KEY) { access = it }
         if (access) {
             Secret("Client ID", accessId, saved?.accessId != null) { accessId = it }
             Secret("Client secret", accessSecret, saved?.accessSecret != null) { accessSecret = it }
