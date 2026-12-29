@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phones on the local network have no certificate, and only their users know the addresses. So plain http has to be
+     allowed for all. The app says so when somebody connects that way. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
