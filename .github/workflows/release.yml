@@ -48,9 +48,9 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             export VERSION_NAME="${GITHUB_REF_NAME#v}"
-            name="lazydroid-companion-$GITHUB_REF_NAME.apk"
+            name="ldh-companion-$GITHUB_REF_NAME.apk"
           else
-            name="lazydroid-companion-test.apk"
+            name="ldh-companion-test.apk"
           fi
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
           mkdir dist

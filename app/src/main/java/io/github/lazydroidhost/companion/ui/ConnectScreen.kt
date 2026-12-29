@@ -86,7 +86,7 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         }
     }
 
-    Page({ Header(if (saved == null) "Connect to a phone" else "Edit ${saved.title}", "LazyDroid Companion", Pose.CONNECT, back = back) }) {
+    Page({ Header(if (saved == null) "Connect to a phone" else "Edit ${saved.title}", "LDH Companion", Pose.CONNECT, back = back) }) {
         if (app.store.lost && phones.all.isEmpty()) Wrong("This device can no longer read the saved phones. Connect to them again.")
         if (saved == null) {
             Muted("This app manages phones that run LazyDroidHost. In LazyDroidHost on that phone, open Connect and turn on the admin page. It shows the address and a key.")

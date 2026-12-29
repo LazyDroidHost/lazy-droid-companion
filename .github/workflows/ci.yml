@@ -23,7 +23,7 @@ jobs:
           commit="$(cat design-commit.txt)"
           git init -q "$RUNNER_TEMP/home"
           cd "$RUNNER_TEMP/home"
-          git fetch -q --depth 200 https://github.com/LazyDroidHost/lazy-droid-hosting main
+          git fetch -q --depth 200 https://github.com/LazyDroidHost/lazy-droid-host main
           # Only what is merged there counts.
           git merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "::error::$commit isn't in the main branch of LazyDroidHost."; exit 1; }
           mkdir copy
@@ -40,6 +40,6 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :design:testDebugUnitTest :design:lintDebug :app:assembleRelease
       - uses: actions/upload-artifact@v7
         with:
-          name: lazydroid-companion-debug-apk
+          name: ldh-companion-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

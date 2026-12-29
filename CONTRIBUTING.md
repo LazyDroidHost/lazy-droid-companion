@@ -1,7 +1,7 @@
 # Contributing
 
 Bug reports, fixes and ideas are welcome. Open an
-[issue](https://github.com/LazyDroidHost/lazy-droid-companion/issues) before you start on something big.
+[issue](https://github.com/LazyDroidHost/ldh-companion/issues) before you start on something big.
 
 ## Build
 
@@ -13,16 +13,16 @@ You need **JDK 25** and the **Android SDK**. Android Studio installs both.
 ```
 
 No Android SDK? Push a branch and open a pull request. CI builds it and attaches the APK to the run, as
-`lazydroid-companion-debug-apk`.
+`ldh-companion-debug-apk`.
 
 Debug builds install as a separate app next to a release build. Each computer signs them with a key of its own, so one from
 elsewhere has to be uninstalled first.
 
-The [API](https://github.com/LazyDroidHost/lazy-droid-hosting/blob/main/docs/API.md) belongs to LazyDroidHost. The rules for
+The [API](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/API.md) belongs to LazyDroidHost. The rules for
 work in this repository are in [`DOX.md`](DOX.md).
 
 **Don't change anything in `design/` here.** The look of the app is shared with LazyDroidHost, and this folder is a copy. Its
-home is [`design/` in LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-hosting/tree/main/design). CI compares the
+home is [`design/` in LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-host/tree/main/design). CI compares the
 two, so a change made only here fails.
 
 ## Releases (maintainers)
@@ -55,7 +55,7 @@ The certificate's SHA-256 fingerprint is public. The workflow compares every bui
 11:30:0D:E8:F8:7B:8F:D6:33:1D:9E:33:B5:82:45:27:83:4B:92:7B:70:6E:F3:5D:08:B5:09:3C:FF:2F:77:99
 ```
 
-To check an APK yourself: `apksigner verify --print-certs lazydroid-companion-<version>.apk`.
+To check an APK yourself: `apksigner verify --print-certs ldh-companion-<version>.apk`.
 
 ## License
 

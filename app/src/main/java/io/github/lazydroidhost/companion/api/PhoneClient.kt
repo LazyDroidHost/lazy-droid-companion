@@ -110,7 +110,7 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
             Request.Builder().url(url)
                 .method(method, (fields?.toString() ?: "").toRequestBody(JSON).takeIf { method == "POST" || method == "PATCH" })
                 .header("Authorization", "Bearer ${phone.key}")
-                .header("User-Agent", "lazy-droid-companion/${BuildConfig.VERSION_NAME}")
+                .header("User-Agent", "ldh-companion/${BuildConfig.VERSION_NAME}")
                 .apply {
                     if (phone.accessId != null && phone.accessSecret != null) {
                         header("CF-Access-Client-Id", phone.accessId)
