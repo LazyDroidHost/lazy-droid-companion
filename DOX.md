@@ -219,6 +219,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 - This repository is public. Keep private hostnames, IP addresses, tokens, keys and personal details out of files, commits, pull requests and release notes.
 - Work on a branch and open a pull request. Merge, tag and release only when the owner asks.
 - In the pull request, list what was tested and what was not.
+- Building and the release procedure, with the signing key, are in `CONTRIBUTING.md`. A `v*` tag publishes a release.
 
 ### Contracts
 
@@ -230,6 +231,8 @@ When the owning doc lies inside a nested root, make the update there — but say
 - What is on the screen always belongs to the phone whose name is above it. Anything from a phone is kept under its `Phone` object, and is gone when another one is in use.
 - Use the words of `ldh`: a phone is "in use", has a name, or else goes by its address. The rules for names and addresses are those of `ldh`. After the phone in use is forgotten, the user chooses if several are left.
 - Before something is removed or replaced on a phone, the question names that phone.
+- A change is sent only once, never again by itself: a website could be added twice. If there is no answer, the app says that it isn't sure. The phone checks the values, and what it says is shown as it is.
+- All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
 - Phones on the local network have no encryption, so the app allows plain `http`, and says so when somebody connects that way.
 
 ### Work Guidance
@@ -252,11 +255,12 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 
 - **Several phones** — saves them, their names, and which one is in use. Start: `data/Phones.kt`. Files: `data/PhoneStore.kt`, `data/SecretBox.kt`, `data/Address.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`.
 - **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`.
+- **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
-- **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Live.kt`, `ui/SiteScreen.kt`.
+- **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`.
 - **Logs** — what happened to the app and each website, also live. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
 - **Screens** — the menu, the phone switcher in the title, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
-- **Checks** — tests, lint and a debug APK for each pull request. Start: `.github/workflows/ci.yml`.
+- **Checks and signed releases** — tests, lint and a debug APK for each pull request; a signed APK for each tag. Start: `.github/workflows/release.yml`. Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
 
 ## Child DOX Index
 

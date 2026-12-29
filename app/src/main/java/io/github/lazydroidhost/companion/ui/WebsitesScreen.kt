@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +25,11 @@ import io.github.lazydroidhost.companion.data.Phone
 
 /** The phone, and all its websites. */
 @Composable
-internal fun WebsitesScreen(status: Status, phone: Phone, open: (String) -> Unit) {
+internal fun WebsitesScreen(status: Status, phone: Phone, open: (String) -> Unit, add: () -> Unit) {
     PhoneCard(status)
     if (status.sites.isEmpty()) Muted("No websites yet on ${phone.title}.")
     for (site in status.sites) key(site.id) { SiteSummary(site, status.settings.statistics) { open(site.id) } }
+    OutlinedButton(onClick = add, Modifier.fillMaxWidth()) { Text("Add a website") }
     ProblemsCard(status)
 }
 
@@ -41,7 +42,7 @@ private fun PhoneCard(status: Status) {
         }
         Muted(listOfNotNull("Android ${hardware.android}", battery).joinToString(", "))
         Muted("LazyDroidHost ${status.app.version}")
-        status.app.update.available?.let { Text("$it of LazyDroidHost is ready.") }
+        status.app.update.available?.let { Text("$it of LazyDroidHost is ready, see Settings.") }
         status.app.update.problem?.let { Wrong(it) }
         status.usage?.let { Muted("Processor ${percent(it.cpuPercent)}, memory ${bytes(it.memoryBytes)}, storage ${bytes(it.diskBytes)}") }
         hardware.freeBytes?.let { Muted("${bytes(it)} of storage free") }
@@ -73,11 +74,7 @@ internal fun Visits(site: Site) {
 /** What the phone is doing with it right now, and what needs a look. */
 @Composable
 internal fun Activity(site: Site) {
-    if (site.activity != "idle") {
-        Muted(site.activity.replaceFirstChar(Char::uppercase) + "\u2026")
-        val percent = site.percent
-        if (percent == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth())
-    }
+    if (site.activity != "idle") Working(site.activity.replaceFirstChar(Char::uppercase) + "\u2026", site.percent)
     site.available?.let { Text("$it is ready to install.") }
     when (site.program?.state) {
         "needs-runner" -> Wrong("Its program needs a Runner, which somebody has to install on the phone.")

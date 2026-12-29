@@ -22,7 +22,16 @@ data class Status(
 data class App(val version: String = "", val update: Update = Update())
 
 @Serializable
-data class Update(val available: String? = null, val activity: String = "idle", val problem: String? = null)
+data class Update(
+    val available: String? = null,
+    /** Whether it can be installed without anybody at the phone. Null if the phone doesn't say. */
+    val alone: Boolean? = null,
+    /** idle, checking, downloading or installing */
+    val activity: String = "idle",
+    val percent: Int? = null,
+    val problem: String? = null,
+    val checkedAt: Long? = null,
+)
 
 @Serializable
 data class Hardware(
@@ -39,7 +48,16 @@ data class Hardware(
 data class Domain(val state: String = "", val problem: String? = null)
 
 @Serializable
-data class Settings(val statistics: Boolean = false, val appLogDays: Int? = null, val siteLogDays: Int? = null)
+data class Settings(
+    val startWithPhone: Boolean? = null,
+    /** automatic, ask or off */
+    val appUpdates: String? = null,
+    val ownDomain: Boolean = false,
+    val hasTunnelToken: Boolean = false,
+    val statistics: Boolean = false,
+    val appLogDays: Int? = null,
+    val siteLogDays: Int? = null,
+)
 
 @Serializable
 data class Usage(val cpuPercent: Double = 0.0, val memoryBytes: Long = 0, val diskBytes: Long = 0)
@@ -55,7 +73,9 @@ data class Site(
     val port: Int = 0,
     /** automatic, ask or off */
     val updates: String = "",
+    val singlePageApp: Boolean = false,
     val localNetwork: Boolean = false,
+    val temporaryAddress: Boolean = false,
     /** Null while it's the welcome page. */
     val live: String? = null,
     val available: String? = null,

@@ -5,8 +5,12 @@ import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.data.Phone
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +77,43 @@ class PhoneClientTest {
         assertEquals("/api/v1/sites/a%2Fb/log?limit=100&errors=true&bots=false&before=9", server.takeRequest().path)
         assertEquals("/api/v1/log?limit=100&after=7", server.takeRequest().path)
         assertEquals("/api/v1/sites/main/output?limit=5", server.takeRequest().path)
+    }
+
+    @Test fun changes() = runBlocking {
+        answer("""{"id":"new","name":"blog","activity":"checking"}""", 201)
+        assertEquals("new", client().add("me/blog").id)
+        for (code in listOf(202, 202, 202, 200, 200, 202, 202)) answer("{}", code)
+        server.enqueue(MockResponse().setResponseCode(204))
+        client().run {
+            check("a")
+            install("a")
+            activate("a", "v1.2/3-x")
+            change("a", buildJsonObject { put("port", 8095); put("updates", "off") })
+            changeSettings(buildJsonObject { put("statistics", true) })
+            checkApp()
+            installApp()
+            remove("a")
+        }
+        val sent = List(9) { server.takeRequest().let { "${it.method} ${it.path} ${it.body.readUtf8()}".trim() } }
+        assertEquals(
+            listOf(
+                """POST /api/v1/sites {"repo":"me/blog"}""", "POST /api/v1/sites/a/check", "POST /api/v1/sites/a/install",
+                "POST /api/v1/sites/a/versions/v1.2%2F3-x/activate", """PATCH /api/v1/sites/a {"port":8095,"updates":"off"}""",
+                """PATCH /api/v1/settings {"statistics":true}""", "POST /api/v1/app/check", "POST /api/v1/app/install", "DELETE /api/v1/sites/a",
+            ),
+            sent,
+        )
+    }
+
+    @Test fun aChangeIsSentOnlyOnce() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val e = assertThrows(PhoneException::class.java) { runBlocking { client().add("me/blog") } }
+        assertTrue(e.message, "look before you try again" in e.message)
+        assertEquals(1, server.requestCount)
+        answer("""{"error":"blog uses this port."}""", 400)
+        assertEquals("blog uses this port.", assertThrows(PhoneException::class.java) { runBlocking { client().change("a", JsonObject(emptyMap())) } }.message)
+        answer("""{"error":"\"position\" isn't a setting of a website."}""", 400)
+        assertTrue("too old" in assertThrows(PhoneException::class.java) { runBlocking { client().change("a", JsonObject(emptyMap())) } }.message)
     }
 
     @Test fun whatThePhoneSays() {

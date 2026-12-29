@@ -1,16 +1,10 @@
 package io.github.lazydroidhost.companion.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,15 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
@@ -96,17 +87,7 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         if (Address.parse(address)?.let(Address::isOpen) == true) Muted("This connection isn't encrypted. Use it only on a network you trust.")
         Secret("Key", key, saved?.key != null) { key = it }
         Field("Name, if you like", name, "attic") { name = it }
-        Row(
-            Modifier.fillMaxWidth().toggleable(access, role = Role.Switch) { access = it },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Cloudflare Access", style = MaterialTheme.typography.bodyLarge)
-                Muted("Only if you put it in front of the phone. It needs a service token.")
-            }
-            Switch(access, onCheckedChange = null)
-        }
+        SwitchRow("Cloudflare Access", "Only if you put it in front of the phone. It needs a service token.", access) { access = it }
         if (access) {
             Secret("Client ID", accessId, saved?.accessId != null) { accessId = it }
             Secret("Client secret", accessSecret, saved?.accessSecret != null) { accessSecret = it }
