@@ -223,7 +223,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 
 ### Contracts
 
-- This app manages phones that run LazyDroidHost, through the API of that app in `LazyDroidHost/lazy-droid-hosting`. That app owns the API and describes it in its `docs/API.md`.
+- This app manages phones that run LazyDroidHost, through the API of that app in `LazyDroidHost/lazy-droid-host`. That app owns the API and describes it in its `docs/API.md`.
 - Never change the application ID `io.github.lazydroidhost.companion`, or later the signing key: installed apps could no longer update.
 - Older and newer versions of LazyDroidHost have to work with it. Every field in `api/Models.kt` has a default, and unknown ones are ignored. What an older one can't do, the app says so.
 - The keys and Access secrets of the phones are stored only through `data/SecretBox.kt`. They never go into logs, error messages, `toString`, backups, or the saved state of a screen.
@@ -240,7 +240,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 - Android 9 (API 28) is the minimum. Few dependencies: prefer the Android SDK and what is already in use.
 - "This device" is the one the app runs on. "Phone" always means one that runs LazyDroidHost.
 - Text in the app is English, written directly in the Kotlin code. `strings.xml` only has what Android itself shows.
-- The look is that of LazyDroidHost, and comes from `design/`: colors for dark and light, symbols, the droid, headers, cards and charts. **`design/` is a copy, never edit it here.** Its home is `design/` in `LazyDroidHost/lazy-droid-hosting`: change it there, merge that, and then run its `scripts/copy-design.sh` with the folder of this repository. The checks compare the copy with the commit in `design-commit.txt`.
+- The look is that of LazyDroidHost, and comes from `design/`: colors for dark and light, symbols, the droid, headers, cards and charts. **`design/` is a copy, never edit it here.** Its home is `design/` in `LazyDroidHost/lazy-droid-host`: change it there, merge that, and then run its `scripts/copy-design.sh` with the folder of this repository. The checks compare the copy with the commit in `design-commit.txt`.
 - Grey means that nothing is happening there: the websites are asleep, or the phone doesn't answer. Pass `remote.asleep` on to what shows a state. Charts of the past keep their colors.
 - A website has its color by its place in the list, everywhere.
 - Text typed by the user that is secret lives in `remember`, not in `rememberSaveable`. The manifest keeps the screen through a rotation.
@@ -269,4 +269,4 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 
 ## Child DOX Index
 
-- design/ — the look of both apps, as a library. A copy from `LazyDroidHost/lazy-droid-hosting`, never edited here.
+- design/ — the look of both apps, as a library. A copy from `LazyDroidHost/lazy-droid-host`, never edited here.

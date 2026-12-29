@@ -12,6 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "lazy-droid-companion"
+rootProject.name = "ldh-companion"
 include(":app")
 include(":design")

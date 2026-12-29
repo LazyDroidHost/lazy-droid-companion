@@ -2,7 +2,7 @@ package io.github.lazydroidhost.companion.api
 
 import kotlinx.serialization.Serializable
 
-// The answers of the API, as far as they are used here. docs/API.md in LazyDroidHost/lazy-droid-hosting has all of it.
+// The answers of the API, as far as they are used here. docs/API.md in LazyDroidHost/lazy-droid-host has all of it.
 // Every field has a default, because an older LazyDroidHost may not send it. Times are in milliseconds since 1970.
 
 @Serializable
