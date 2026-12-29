@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
@@ -97,7 +99,8 @@ fun AppScreen(app: CompanionApp) {
             if (wide) NavigationRail {
                 for (one in Tab.entries) NavigationRailItem(one == tab, { go(one) }, { Icon(painterResource(one.icon), null) }, label = { Text(one.title, maxLines = 1) })
             }
-            Box(if (wide) Modifier.weight(1f).consumeWindowInsets(NavigationRailDefaults.windowInsets) else Modifier.weight(1f)) {
+            // The menu only takes the side. The page itself has to stay clear of the status bar and the taskbar.
+            Box(if (wide) Modifier.weight(1f).consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Horizontal)) else Modifier.weight(1f)) {
                 when {
                     tab == Tab.PHONES || phone == null -> PhonesScreen(app, phones, use = { id ->
                         app.store.update { it.using(id) }
