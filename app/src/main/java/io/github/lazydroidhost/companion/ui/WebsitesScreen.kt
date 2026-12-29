@@ -1,10 +1,12 @@
 package io.github.lazydroidhost.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,24 +36,32 @@ import io.github.lazydroidhost.design.Spark
 import io.github.lazydroidhost.design.StateMark
 import io.github.lazydroidhost.design.Symbol
 import io.github.lazydroidhost.design.SymbolButton
+import io.github.lazydroidhost.design.WholeWidth
 import io.github.lazydroidhost.design.Working
 import io.github.lazydroidhost.design.Wrong
 import io.github.lazydroidhost.design.count
+import io.github.lazydroidhost.design.inRows
 import io.github.lazydroidhost.design.palette
 import io.github.lazydroidhost.design.siteColor
 
 /** The phone, and all its websites. */
 @Composable
 internal fun WebsitesScreen(status: Status, remote: Remote, open: (String) -> Unit, add: () -> Unit) {
-    PhoneCard(status, remote.problem != null)
-    if (status.sites.isEmpty()) Muted("No websites yet on ${remote.phone.title}.")
+    WholeWidth {
+        PhoneCard(status, remote.problem != null)
+        if (status.sites.isEmpty()) Muted("No websites yet on ${remote.phone.title}.")
+    }
     val curves = rememberAnswer(remote, status.sites.map { it.id }, every = CURVES_MS) {
         if (!status.settings.statistics) emptyMap()
         else status.sites.filter { it.repo != null }.associate { site -> site.id to remote.client.statistics(site.id, Range.DAY.id).series.map { it.visitors } }
     }
-    status.sites.forEachIndexed { place, site -> key(site.id) { SiteSummary(site, place, status, remote, curves?.get(site.id)) { open(site.id) } } }
-    if (remote.problem == null) SymbolButton("Add a website", Symbol.ADD, Modifier.fillMaxWidth(), onClick = add)
-    ProblemsCard(status)
+    status.sites.forEachIndexed { place, site ->
+        key(site.id) { Box(Modifier.inRows()) { SiteSummary(site, place, status, remote, curves?.get(site.id)) { open(site.id) } } }
+    }
+    WholeWidth {
+        if (remote.problem == null) SymbolButton("Add a website", Symbol.ADD, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onClick = add)
+        ProblemsCard(status)
+    }
 }
 
 @Composable
