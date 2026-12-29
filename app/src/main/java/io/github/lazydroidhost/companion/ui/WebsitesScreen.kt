@@ -82,6 +82,7 @@ private fun SiteSummary(site: Site, place: Int, status: Status, remote: Remote, 
             remote.problem != null -> StateMark("Unknown", null)
             status.awake == false -> StateMark("Offline", null)
             site.live == null -> StateMark("Empty", null)
+            site.program?.state in STUCK -> StateMark("Not running", Symbol.WARNING, palette.warn)
             site.addresses.any { it.kind != "local" } -> StateMark("Online", Symbol.GOOD)
             else -> StateMark("Running", Symbol.GOOD)
         }
@@ -129,5 +130,8 @@ private fun whenAndWhere(problem: Problem, status: Status): String {
     return listOfNotNull(site, ago(status.time - problem.since)).joinToString(", ").replaceFirstChar(Char::uppercase) + ". " +
         (problem.until?.let { "Solved after ${duration(it - problem.since)}." } ?: "Not solved yet.")
 }
+
+/** Until somebody or the phone does something, visitors get no answer from the program. */
+private val STUCK = setOf("needs-runner", "needs-settings", "resting")
 
 private const val CURVES_MS = 60_000L
