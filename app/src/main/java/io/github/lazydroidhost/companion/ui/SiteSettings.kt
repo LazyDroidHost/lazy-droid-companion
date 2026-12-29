@@ -3,6 +3,7 @@ package io.github.lazydroidhost.companion.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -23,6 +24,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.lazydroidhost.companion.api.Site
 import io.github.lazydroidhost.companion.api.Status
+import io.github.lazydroidhost.design.Header
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Page
+import io.github.lazydroidhost.design.Section
+import io.github.lazydroidhost.design.SwitchRow
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.Working
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,7 +41,7 @@ private const val PACKAGES = "A public GitHub repository whose releases have a s
 /** Asks for the repository of a new website. */
 @Composable
 internal fun AddScreen(remote: Remote, back: () -> Unit, added: (String) -> Unit) {
-    Page({ TitleOn("Add a website", remote.phone) }, back) {
+    Page({ Header("Add a website", "on ${remote.phone.title}", asleep = remote.asleep, back = back) }) {
         Muted(PACKAGES)
         Entry("Repository", "", "owner/repo", KeyboardType.Uri, "Install", !remote.busy) { repo ->
             remote.change({ add(repo) }) { added(it.id) }
@@ -49,7 +57,7 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
     val free = !remote.busy
     fun set(fields: JsonObjectBuilder.() -> Unit) = remote.change { change(site.id, buildJsonObject(fields)) }
 
-    Section("Website") {
+    Section("Website", Symbol.WEBSITE) {
         Muted(PACKAGES)
         Entry("Repository", site.repo.orEmpty(), "owner/repo", KeyboardType.Uri, "Install", free) { repo ->
             if (site.repo == null) set { put("repo", repo) }
@@ -58,17 +66,17 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
         Text("New releases", style = MaterialTheme.typography.titleMedium)
         Modes(site.updates, free) { set { put("updates", it) } }
     }
-    Section("Addresses") {
+    Section("Addresses", Symbol.LINK) {
         SwitchRow(
             "Temporary address", "For trying it out, without an account. Anyone with the address can open the website. It changes with every start.",
-            site.temporaryAddress, free,
+            site.temporaryAddress, Symbol.CLOUD, free,
         ) { set { put("temporaryAddress", it) } }
-        SwitchRow("Local network", "Other devices on the phone's network can open this website.", site.localNetwork, free) { set { put("localNetwork", it) } }
+        SwitchRow("Local network", "Other devices on the phone's network can open this website.", site.localNetwork, Symbol.NETWORK, free) { set { put("localNetwork", it) } }
         Entry("Port", "${site.port}", "8090", KeyboardType.Number, "Save", free) { set { put("port", port(it)) } }
         if (status.settings.ownDomain) Muted("If your domain leads to this website, change the port in Cloudflare too.")
     }
-    Section("More") {
-        SwitchRow("Single-page app", "Unknown addresses show the start page instead of \"not found\".", site.singlePageApp, free) { set { put("singlePageApp", it) } }
+    Section("More", Symbol.SETTINGS) {
+        SwitchRow("Single-page app", "Unknown addresses show the start page instead of \"not found\".", site.singlePageApp, Symbol.PAGE, free) { set { put("singlePageApp", it) } }
         val place = status.sites.indexOfFirst { it.id == site.id } + 1
         if (status.sites.size > 1) {
             Text("Place $place of ${status.sites.size} in the list", style = MaterialTheme.typography.bodyLarge)

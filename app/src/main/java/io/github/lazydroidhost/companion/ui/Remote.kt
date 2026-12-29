@@ -1,6 +1,7 @@
 package io.github.lazydroidhost.companion.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
@@ -11,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,6 +26,11 @@ import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.api.Status
 import io.github.lazydroidhost.companion.data.Phone
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Section
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.palette
+import io.github.lazydroidhost.design.wholeWidth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -41,8 +49,15 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
     var problem by mutableStateOf<String?>(null)
         private set
 
+    /** There was no answer at all, so the phone may be off or somewhere else. */
+    var silent by mutableStateOf(false)
+        private set
+
+    /** Nothing goes on there as far as this app can tell: it shows in grey. */
+    val asleep get() = problem != null || status?.awake == false
+
     /** How old [status] is, in milliseconds. */
-    var age by mutableStateOf(0L)
+    var age by mutableLongStateOf(0L)
         private set
 
     /** A change is on its way. Until it's done, there can't be another one. */
@@ -73,9 +88,11 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
             if (before != changes) return
             status = answer
             problem = null
+            silent = false
             answeredAt = SystemClock.elapsedRealtime()
         } catch (e: PhoneException) {
             problem = e.message
+            silent = e.silent
             age = SystemClock.elapsedRealtime() - answeredAt
         }
     }
@@ -120,6 +137,23 @@ internal fun rememberRemote(app: CompanionApp, phone: Phone): Remote {
     return remote
 }
 
+/** Asks again and again while the app is on the screen, and keeps the last answer. [key] is what the answer belongs to. */
+@Composable
+internal fun <T : Any> rememberAnswer(vararg key: Any?, every: Long, ask: suspend () -> T): T? {
+    var answer by remember(*key) { mutableStateOf<T?>(null) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, *key) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                // Without an answer, the status says why.
+                try { answer = ask() } catch (_: PhoneException) { }
+                delay(every)
+            }
+        }
+    }
+    return answer
+}
+
 /** What has to be answered or read before anything else. */
 @Composable
 internal fun Dialogs(remote: Remote) {
@@ -152,10 +186,12 @@ internal fun Dialogs(remote: Remote) {
 internal fun WithStatus(remote: Remote, edit: () -> Unit, content: @Composable (Status) -> Unit) {
     val status = remote.status
     val problem = remote.problem
-    if (problem != null) Section("No connection") {
-        Wrong(problem)
-        Muted(if (status == null) "Trying again every few seconds." else "What is below is from ${ago(remote.age)}.")
-        OutlinedButton(onClick = edit) { Text("Change address or key") }
+    if (problem != null) Box(Modifier.wholeWidth()) {
+        Section("No connection", Symbol.WARNING, tint = palette.warn) {
+            Text(problem)
+            Muted(if (status == null) "Trying again every few seconds." else "What is below is from ${ago(remote.age)}.")
+            OutlinedButton(onClick = edit) { Text("Change address or key") }
+        }
     }
     if (status != null) {
         content(status)

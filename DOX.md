@@ -240,7 +240,9 @@ When the owning doc lies inside a nested root, make the update there — but say
 - Android 9 (API 28) is the minimum. Few dependencies: prefer the Android SDK and what is already in use.
 - "This device" is the one the app runs on. "Phone" always means one that runs LazyDroidHost.
 - Text in the app is English, written directly in the Kotlin code. `strings.xml` only has what Android itself shows.
-- The look follows LazyDroidHost: always dark, colors from `ui/Theme.kt`, pages made of cards.
+- The look is that of LazyDroidHost, and comes from `design/`: colors for dark and light, symbols, the droid, headers, cards and charts. **`design/` is a copy, never edit it here.** Its home is `design/` in `LazyDroidHost/lazy-droid-hosting`: change it there, merge that, and then run its `scripts/copy-design.sh` with the folder of this repository. The checks compare the copy with the commit in `design-commit.txt`.
+- Grey means that nothing is happening there: the websites are asleep, or the phone doesn't answer. Pass `remote.asleep` on to what shows a state. Charts of the past keep their colors.
+- A website has its color by its place in the list, everywhere.
 - Text typed by the user that is secret lives in `remember`, not in `rememberSaveable`. The manifest keeps the screen through a rotation.
 
 ### Verification
@@ -258,10 +260,13 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 - **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
 - **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`.
+- **Start and Stop** — wakes the websites up or puts them to sleep, if the phone can do that. Start: `ui/AppScreen.kt`. Files: `api/PhoneClient.kt`.
+- **Statistics** — what visitors did and what the phone needs, for all websites or one. Start: `ui/StatisticsScreen.kt`. Files: `api/Models.kt`, `design/`.
+- **Look** — auto, dark or light, chosen under Settings. Start: `ui/SettingsScreen.kt`. Files: `ui/MainActivity.kt`, `design/`, `app/src/main/res/values-night/`.
 - **Logs** — what happened to the app and each website, also live. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
-- **Screens** — the menu, the phone switcher in the title, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
+- **Screens** — the menu, the header with the phone switcher, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
 - **Checks and signed releases** — tests, lint and a debug APK for each pull request; a signed APK for each tag. Start: `.github/workflows/release.yml`. Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
 
 ## Child DOX Index
 
-- (none)
+- design/ — the look of both apps, as a library. A copy from `LazyDroidHost/lazy-droid-hosting`, never edited here.

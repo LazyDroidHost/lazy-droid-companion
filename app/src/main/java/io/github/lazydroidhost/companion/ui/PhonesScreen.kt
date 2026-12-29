@@ -1,13 +1,16 @@
 package io.github.lazydroidhost.companion.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -18,33 +21,81 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.lazydroidhost.companion.BuildConfig
 import io.github.lazydroidhost.companion.CompanionApp
+import io.github.lazydroidhost.companion.api.PhoneClient
+import io.github.lazydroidhost.companion.api.PhoneException
+import io.github.lazydroidhost.companion.api.Status
+import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
+import io.github.lazydroidhost.design.Droid
+import io.github.lazydroidhost.design.Header
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Page
+import io.github.lazydroidhost.design.Panel
+import io.github.lazydroidhost.design.Pose
+import io.github.lazydroidhost.design.StateMark
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.SymbolButton
+import io.github.lazydroidhost.design.many
+import io.github.lazydroidhost.design.palette
 
 /** All saved phones. Also what the app shows if none of them is in use. */
 @Composable
 internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Unit, edit: (String) -> Unit, add: () -> Unit) {
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
-    Page({ Title(if (phones.inUse == null) "Choose a phone" else "Phones") }) {
-        for (phone in phones.all.sortedBy { it.title.lowercase() }) key(phone.id) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(phone.title, style = MaterialTheme.typography.titleLarge)
-                    Muted(phone.address)
-                    if (phone.id == phones.inUseId) Text("In use", color = MaterialTheme.colorScheme.primary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (phone.id != phones.inUseId) Button(onClick = { use(phone.id) }) { Text("Use") }
-                        OutlinedButton(onClick = { edit(phone.id) }) { Text("Edit") }
-                        TextButton(onClick = { forgetting = phone.id }) { Text("Forget", color = MaterialTheme.colorScheme.error) }
+    val all = phones.all.sortedBy { it.title.lowercase() }
+    val states = all.associate { phone -> phone.id to key(phone) { rememberState(app, phone) } }
+    val asked = states.values.count { it != null }
+    val awake = states.values.count { it?.status != null && it.status.awake != false }
+    Page(
+        {
+            Header(
+                if (phones.inUse == null) "Choose a phone" else "Phones",
+                when {
+                    all.isEmpty() || asked < all.size -> many(all.size.toLong(), "phone")
+                    all.size == 1 -> if (awake == 1) "It's awake" else "It's asleep, or out of reach"
+                    else -> "$awake of ${all.size} ${if (awake == 1) "is" else "are"} awake"
+                },
+                Pose.LOG, asleep = asked == all.size && awake == 0,
+            )
+        },
+        columns = true,
+    ) {
+        for (phone in all) key(phone.id) {
+            val state = states[phone.id]
+            val status = state?.status
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val grey = state != null && (status == null || status.awake == false)
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (grey) palette.asleepHead else palette.head), Alignment.Center) { Droid(asleep = grey, size = 38.dp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(phone.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Muted(phone.address)
                     }
+                    status?.phone?.batteryPercent?.let { StateMark("$it%", Symbol.BATTERY, MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                Muted(
+                    (if (phone.id == phones.inUseId) "In use. " else "") + when {
+                        state == null -> "Asking\u2026"
+                        status == null -> if (state.silent) "No answer." else "It answers, but doesn't let this app in."
+                        status.awake == false -> "Its websites are asleep."
+                        else -> many(status.sites.size.toLong(), "website") + "."
+                    },
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (phone.id != phones.inUseId) Button(onClick = { use(phone.id) }) { Text("Use") }
+                    OutlinedButton(onClick = { edit(phone.id) }) { Text("Edit") }
+                    TextButton(onClick = { forgetting = phone.id }) { Text("Forget", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
-        OutlinedButton(onClick = add, Modifier.fillMaxWidth()) { Text("Connect to another phone") }
-        Muted("LazyDroid Companion ${BuildConfig.VERSION_NAME}")
+        SymbolButton("Connect to another phone", Symbol.ADD, Modifier.fillMaxWidth(), onClick = add)
+        if (phones.inUse == null) OwnSettings(app)
     }
     val phone = phones.all.firstOrNull { it.id == forgetting } ?: return
     AlertDialog(
@@ -59,4 +110,16 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
         },
         dismissButton = { TextButton(onClick = { forgetting = null }) { Text("Cancel") } },
     )
+}
+
+/** What a phone said last. Without a [status], it didn't, or it doesn't know the key. */
+private class PhoneState(val status: Status?, val silent: Boolean)
+
+@Composable
+private fun rememberState(app: CompanionApp, phone: Phone): PhoneState? = rememberAnswer(phone, every = 15_000) {
+    try {
+        PhoneState(PhoneClient(app.http, phone).status(), false)
+    } catch (e: PhoneException) {
+        PhoneState(null, e.silent)
+    }
 }

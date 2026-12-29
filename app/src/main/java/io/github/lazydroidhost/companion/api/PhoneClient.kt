@@ -17,6 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,8 +26,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-/** Something went wrong. [message] is written for the user, and never has a key in it. */
-class PhoneException(override val message: String, cause: Throwable? = null) : IOException(message, cause)
+/** Something went wrong. [message] is written for the user, and never has a key in it. With [silent], there was no answer at all. */
+class PhoneException(override val message: String, cause: Throwable? = null, val silent: Boolean = false) : IOException(message, cause)
 
 /** Which log, and which part of it. [before] and [after] are numbers of entries. */
 data class LogQuery(
@@ -43,10 +44,22 @@ data class LogQuery(
 
 /** Speaks to one phone that runs LazyDroidHost. */
 class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
-    /** Sent only once. Otherwise a bad connection could add a website twice. */
-    private val once = http.newBuilder().retryOnConnectionFailure(false).build()
+    /**
+     * Sent only once. Otherwise a bad connection could add a website twice. And on a new connection, because the phone may have
+     * closed the last one, which only shows after something was sent.
+     */
+    private val once = http.newBuilder().retryOnConnectionFailure(false).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
 
     suspend fun status(): Status = send(Status.serializer(), url("status").build())
+
+    /** What visitors did in the last 24h, 7d, 30d or 12m, on one website or on all of them. */
+    suspend fun statistics(site: String?, range: String): Statistics {
+        val where = if (site == null) url("stats") else url("sites", site, "stats")
+        return send(Statistics.serializer(), where.addQueryParameter("range", range).build())
+    }
+
+    /** Wakes the websites up, or puts them to sleep. The admin page stays open, or nobody could wake them from here again. */
+    suspend fun serve(awake: Boolean) = act("POST", if (awake) "start" else "stop")
 
     // These answer right away, and the phone goes on by itself. Its status says what comes of it.
 
@@ -143,7 +156,7 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
         if ("cloudflareaccess.com" in response.header("Location").orEmpty() || (response.code == 403 && !fromPhone)) {
             throw PhoneException("Cloudflare Access is in front of ${phone.title}. It needs a valid service token.")
         }
-        throw PhoneException("Something answered at ${phone.address}, but it isn't LazyDroidHost, or its server is off (HTTP ${response.code}).")
+        throw PhoneException("Something answered at ${phone.address}, but it isn't LazyDroidHost, or its server is off (HTTP ${response.code}).", silent = !response.isSuccessful && response.code >= 500)
     }
 
     private fun unreachable(e: Throwable, changes: Boolean) = PhoneException(
@@ -152,7 +165,7 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
             is SSLException -> "There is no secure connection to ${phone.address}."
             else -> "${phone.title} doesn't answer. Is LazyDroidHost running, and is this device on the same network?"
         } + if (changes) " It isn't sure if the change got there, so look before you try again." else "",
-        e,
+        e, silent = true,
     )
 
     companion object {

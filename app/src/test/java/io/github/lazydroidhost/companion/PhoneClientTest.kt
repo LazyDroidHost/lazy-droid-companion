@@ -3,7 +3,9 @@ package io.github.lazydroidhost.companion
 import io.github.lazydroidhost.companion.api.LogQuery
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
+import io.github.lazydroidhost.companion.api.Site
 import io.github.lazydroidhost.companion.data.Phone
+import io.github.lazydroidhost.companion.ui.shown
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -55,6 +57,52 @@ class PhoneClientTest {
         assertEquals("Bearer good", request.getHeader("Authorization"))
         assertEquals("i", request.getHeader("CF-Access-Client-Id"))
         assertEquals("s3cret", request.getHeader("CF-Access-Client-Secret"))
+    }
+
+    @Test fun statistics() = runBlocking {
+        answer(
+            """{"site":null,"range":"7d","collecting":true,"total":{"requests":10,"visitors":3,"views":4,"bytes":99,"bots":1,"errors":2,"medianMs":null,"slowMs":8.5,"cpuMs":5},
+            "series":[{"time":1,"requests":10,"visitors":3,"views":4,"bytes":99,"errors":2,"cpuMs":5}],"pages":[],"missing":[{"name":"/x","count":2}],"referrers":[],"countries":[],
+            "statuses":[{"name":"404","count":2}],"sites":[{"id":"b","name":"shop","total":{"requests":1}},{"id":"gone","name":"old","total":{}}],
+            "load":[{"time":1,"cpuPercent":null,"memoryBytes":null,"mostMemoryBytes":null}]}""",
+        )
+        val stats = client().statistics(null, "7d")
+        assertEquals("/api/v1/stats?range=7d", server.takeRequest().path)
+        assertEquals(8.5, stats.total.slowMs!!, 0.0)
+        // The color of a website comes from its place in the list of the phone.
+        assertEquals(listOf(1, Int.MAX_VALUE), stats.shown(listOf(Site(id = "a"), Site(id = "b"))).sites.map { it.place })
+        answer("{}")
+        client().statistics("b", "24h")
+        assertEquals("/api/v1/sites/b/stats?range=24h", server.takeRequest().path)
+    }
+
+    @Test fun wakesAndStops() = runBlocking {
+        for ((awake, path) in listOf(true to "start", false to "stop")) {
+            answer("{}")
+            client().serve(awake)
+            val request = server.takeRequest()
+            assertEquals("POST /api/v1/$path", "${request.method} ${request.path}")
+        }
+    }
+
+    @Test fun aChangeSurvivesAClosedConnection() = runBlocking {
+        // The phone answers, closes the connection, and doesn't say so.
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("{}").setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+        answer("{}")
+        val client = client()
+        client.status()
+        client.serve(true)
+    }
+
+    @Test fun knowsSilenceFromARefusal() {
+        answer("""{"error":"Wrong key."}""", 401)
+        assertFalse(assertThrows(PhoneException::class.java) { runBlocking { client().status() } }.silent)
+        // Cloudflare answers for a phone that isn't connected.
+        server.enqueue(MockResponse().setResponseCode(530).setBody("error"))
+        assertTrue(assertThrows(PhoneException::class.java) { runBlocking { client().status() } }.silent)
+        val gone = client()
+        server.shutdown()
+        assertTrue(assertThrows(PhoneException::class.java) { runBlocking { gone.status() } }.silent)
     }
 
     @Test fun anOlderPhoneSendsLess() = runBlocking {

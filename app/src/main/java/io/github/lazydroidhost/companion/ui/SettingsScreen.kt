@@ -8,8 +8,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.lazydroidhost.companion.BuildConfig
+import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.Status
+import io.github.lazydroidhost.design.LookRow
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Section
+import io.github.lazydroidhost.design.SwitchRow
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.Working
+import io.github.lazydroidhost.design.Wrong
+import io.github.lazydroidhost.design.many
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -22,16 +34,16 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
     fun set(name: String, on: Boolean) = remote.change { changeSettings(buildJsonObject { put(name, on) }) }
 
     AppCard(status, remote)
-    Section("General") {
+    Section("General", Symbol.SETTINGS) {
         settings.startWithPhone?.let {
-            SwitchRow("Start with the phone", "After a restart, the websites come back by themselves, unless somebody stopped them.", it, free) { on -> set("startWithPhone", on) }
+            SwitchRow("Start with the phone", "After a restart, the websites come back by themselves, unless somebody stopped them.", it, Symbol.POWER, free) { on -> set("startWithPhone", on) }
         }
-        SwitchRow("Statistics", "Counts visits and what LazyDroidHost needs, without storing who visited.", settings.statistics, free) { on -> set("statistics", on) }
+        SwitchRow("Statistics", "Counts visits and what LazyDroidHost needs, without storing who visited.", settings.statistics, Symbol.STATISTICS, free) { on -> set("statistics", on) }
     }
-    Section("Domain") {
+    Section("Domain", Symbol.CLOUD) {
         SwitchRow(
             "Your own domain", if (settings.hasTunnelToken) "Puts the websites on the internet through your Cloudflare Tunnel." else "It needs a token, which you can enter on the phone, on its admin page, or with ldh.",
-            settings.ownDomain, free && (settings.hasTunnelToken || settings.ownDomain),
+            settings.ownDomain, Symbol.WEBSITE, free && (settings.hasTunnelToken || settings.ownDomain),
         ) { on ->
             if (on) set("ownDomain", true)
             else remote.ask("Switch off your own domain on $phone?", "Nobody can reach its websites through your domain any more.", "Switch off") { set("ownDomain", false) }
@@ -39,7 +51,7 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
         if (settings.ownDomain) Muted("Now: ${status.domain.state}")
         status.domain.problem?.let { Wrong(it) }
     }
-    if (settings.appLogDays != null && settings.siteLogDays != null) Section("Logs") {
+    if (settings.appLogDays != null && settings.siteLogDays != null) Section("Logs", Symbol.LOG) {
         Text("Keep the log of LazyDroidHost for", style = MaterialTheme.typography.titleMedium)
         Days(settings.appLogDays, listOf(7, 30, 90), free) { remote.change { changeSettings(buildJsonObject { put("appLogDays", it) }) } }
         Text("Keep the logs of the websites for", style = MaterialTheme.typography.titleMedium)
@@ -48,12 +60,19 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
     Muted("More is on the phone itself, on its admin page, and in ldh.")
 }
 
+/** What belongs to this app, and not to a phone. */
+@Composable
+internal fun OwnSettings(app: CompanionApp) {
+    val look by app.look.look.collectAsStateWithLifecycle()
+    Section("This app", Symbol.SCREEN, BuildConfig.VERSION_NAME) { LookRow(look, app.look::choose) }
+}
+
 /** The version of LazyDroidHost, and what happens with new ones. */
 @Composable
 private fun AppCard(status: Status, remote: Remote) {
     val update = status.app.update
     val phone = remote.phone.title
-    Section("LazyDroidHost ${status.app.version}") {
+    Section("LazyDroidHost ${status.app.version}", Symbol.UPDATE) {
         update.problem?.let { Wrong(it) }
         when (update.activity) {
             "checking" -> Working("Looking for a new version", null)

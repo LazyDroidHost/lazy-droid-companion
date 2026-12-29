@@ -21,6 +21,10 @@ elsewhere has to be uninstalled first.
 The [API](https://github.com/LazyDroidHost/lazy-droid-hosting/blob/main/docs/API.md) belongs to LazyDroidHost. The rules for
 work in this repository are in [`DOX.md`](DOX.md).
 
+**Don't change anything in `design/` here.** The look of the app is shared with LazyDroidHost, and this folder is a copy. Its
+home is [`design/` in LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-hosting/tree/main/design). CI compares the
+two, so a change made only here fails.
+
 ## Releases (maintainers)
 
 Push a version tag. The release workflow builds a signed APK, checks which key signed it, and publishes it with its checksum.

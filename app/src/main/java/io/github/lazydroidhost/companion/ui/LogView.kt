@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -32,6 +33,9 @@ import io.github.lazydroidhost.companion.api.LogPage
 import io.github.lazydroidhost.companion.api.LogQuery
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
+import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Wrong
+import io.github.lazydroidhost.design.many
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -91,7 +95,7 @@ internal fun LogView(client: PhoneClient, site: String?, days: Int?, scroll: Scr
     val today = LocalDate.now()
     for ((day, entries) in shown.entries.groupBy { dayOf(it.time) }) key(day) {
         Text(dayName(day, today), style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             SelectionContainer {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                     entries.forEachIndexed { index, entry ->

@@ -1,29 +1,13 @@
 package io.github.lazydroidhost.companion.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailDefaults
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,25 +16,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lazydroidhost.companion.CompanionApp
-import io.github.lazydroidhost.companion.R
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
+import io.github.lazydroidhost.design.Header
+import io.github.lazydroidhost.design.HeaderButton
+import io.github.lazydroidhost.design.Menu
+import io.github.lazydroidhost.design.Page
+import io.github.lazydroidhost.design.Pose
+import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.many
 
-private enum class Tab(val title: String, @param:DrawableRes val icon: Int) {
-    WEBSITES("Websites", R.drawable.ic_websites),
-    LOG("Log", R.drawable.ic_log),
-    SETTINGS("Settings", R.drawable.ic_settings),
-    PHONES("Phones", R.drawable.ic_phones),
+private enum class Tab(val title: String, val symbol: Symbol) {
+    WEBSITES("Websites", Symbol.WEBSITE),
+    STATISTICS("Statistics", Symbol.STATISTICS),
+    LOG("Log", Symbol.LOG),
+    SETTINGS("Settings", Symbol.SETTINGS),
+    PHONES("Phones", Symbol.PHONE),
 }
 
 /** Stands for a phone that isn't saved yet where otherwise its ID goes. */
@@ -75,10 +58,9 @@ fun AppScreen(app: CompanionApp) {
 
     BackHandler(enabled = tab != Tab.WEBSITES) { tab = Tab.WEBSITES }
     val phone = phones.inUse
-    // An unfolded device or a tablet has more room at the side than at the bottom.
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     // A second tap on a section leads back to its start, for example from one website to all of them.
     var openId by rememberSaveable(phone?.id) { mutableStateOf<String?>(null) }
+    var numbersFirst by rememberSaveable(phone?.id) { mutableStateOf(false) }
     var adding by rememberSaveable(phone?.id) { mutableStateOf(false) }
     fun go(to: Tab) {
         if (to == tab) {
@@ -87,54 +69,59 @@ fun AppScreen(app: CompanionApp) {
         }
         tab = to
     }
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            if (!wide) NavigationBar {
-                for (one in Tab.entries) NavigationBarItem(one == tab, { go(one) }, { Icon(painterResource(one.icon), null) }, label = { Text(one.title, maxLines = 1) })
-            }
-        },
-    ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            if (wide) NavigationRail {
-                for (one in Tab.entries) NavigationRailItem(one == tab, { go(one) }, { Icon(painterResource(one.icon), null) }, label = { Text(one.title, maxLines = 1) })
-            }
-            // The menu only takes the side. The page itself has to stay clear of the status bar and the taskbar.
-            Box(if (wide) Modifier.weight(1f).consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Horizontal)) else Modifier.weight(1f)) {
+    Menu(Tab.entries.map { it.symbol to it.title }, tab.ordinal, { go(Tab.entries[it]) }) {
+        when {
+            tab == Tab.PHONES || phone == null -> PhonesScreen(app, phones, use = { id ->
+                app.store.update { it.using(id) }
+                tab = Tab.WEBSITES
+            }, edit = { form = it }) { form = NEW }
+            // Nothing of one phone may stay on the screen under the name of another.
+            else -> key(phone) {
+                val remote = rememberRemote(app, phone)
+                Dialogs(remote)
+                val edit = { form = phone.id }
+                val header = @Composable { title: String, pose: Pose -> Header(title, "on ${phone.title}", pose, remote.asleep) }
                 when {
-                    tab == Tab.PHONES || phone == null -> PhonesScreen(app, phones, use = { id ->
-                        app.store.update { it.using(id) }
-                        tab = Tab.WEBSITES
-                    }, edit = { form = it }) { form = NEW }
-                    // Nothing of one phone may stay on the screen under the name of another.
-                    else -> key(phone) {
-                        val remote = rememberRemote(app, phone)
-                        Dialogs(remote)
-                        val switcher = @Composable { Switcher(phones, phone, { id -> app.store.update { it.using(id) } }) { form = NEW } }
-                        val edit = { form = phone.id }
-                        when {
-                            tab == Tab.LOG -> {
-                                val scroll = rememberScrollState()
-                                Page(switcher, scroll = scroll) { LogView(remote.client, site = null, days = remote.status?.settings?.appLogDays, scroll) }
+                    tab == Tab.STATISTICS -> Page({ header("Statistics", Pose.STATISTICS) }, columns = true) {
+                        WithStatus(remote, edit) { status ->
+                            StatisticsOf(remote, status, site = null) {
+                                openId = it
+                                numbersFirst = true
+                                tab = Tab.WEBSITES
                             }
-                            tab == Tab.SETTINGS -> Page(switcher) { WithStatus(remote, edit) { SettingsScreen(it, remote) } }
-                            adding -> {
-                                BackHandler { adding = false }
-                                AddScreen(remote, { adding = false }) { id ->
-                                    // Unless the user has gone back in the meantime.
-                                    if (adding) openId = id
-                                    adding = false
-                                }
-                            }
-                            openId != null -> {
-                                val id = openId!!
-                                // A removal can take a while. By then, another website may be open.
-                                val close = { if (openId == id) openId = null }
-                                BackHandler(onBack = close)
-                                SiteScreen(remote, id, edit, close)
-                            }
-                            else -> Page(switcher) { WithStatus(remote, edit) { WebsitesScreen(it, phone, { id -> openId = id }) { adding = true } } }
                         }
+                    }
+                    tab == Tab.LOG -> {
+                        val scroll = rememberScrollState()
+                        Page({ header("Log", Pose.LOG) }, scroll) { LogView(remote.client, site = null, days = remote.status?.settings?.appLogDays, scroll) }
+                    }
+                    tab == Tab.SETTINGS -> Page({ header("Settings", Pose.SETTINGS) }, columns = true) {
+                        OwnSettings(app)
+                        WithStatus(remote, edit) { SettingsScreen(it, remote) }
+                    }
+                    adding -> {
+                        BackHandler { adding = false }
+                        AddScreen(remote, { adding = false }) { id ->
+                            // Unless the user has gone back in the meantime.
+                            if (adding) {
+                                openId = id
+                                numbersFirst = false
+                            }
+                            adding = false
+                        }
+                    }
+                    openId != null -> {
+                        val id = openId!!
+                        // A removal can take a while. By then, another website may be open.
+                        val close = { if (openId == id) openId = null }
+                        BackHandler(onBack = close)
+                        SiteScreen(remote, id, numbersFirst, edit, close)
+                    }
+                    else -> Page({ PhoneHeader(remote) { Switcher(phones, phone, { id -> app.store.update { it.using(id) } }) { form = NEW } } }, columns = true) {
+                        WithStatus(remote, edit) { WebsitesScreen(it, remote, { id ->
+                            openId = id
+                            numbersFirst = false
+                        }) { adding = true } }
                     }
                 }
             }
@@ -142,19 +129,37 @@ fun AppScreen(app: CompanionApp) {
     }
 }
 
-/** The name of the phone in use. A tap shows the others. */
+/** The phone in use, how it is, and whether its websites should be awake. */
+@Composable
+private fun PhoneHeader(remote: Remote, switcher: @Composable () -> Unit) {
+    val status = remote.status
+    val sites = many((status?.sites?.size ?: 0).toLong(), "website")
+    Header(
+        remote.phone.title,
+        when {
+            remote.problem != null -> if (remote.silent) "Asleep, or out of reach" else "No connection"
+            status == null -> "Asking\u2026"
+            status.awake == false -> "Asleep. Start to serve $sites."
+            else -> "Awake. Serving $sites."
+        },
+        asleep = remote.asleep,
+        buttons = {
+            // An older LazyDroidHost doesn't say, and can't do it.
+            val awake = status?.awake?.takeIf { remote.problem == null }
+            if (awake == true) HeaderButton("Stop", Symbol.STOP, enabled = !remote.busy) {
+                remote.ask("Put the websites on ${remote.phone.title} to sleep?", "Nobody can open them until somebody taps Start, here or on the phone.", "Stop") { remote.change { serve(false) } }
+            } else if (awake == false) HeaderButton("Start", Symbol.START, main = true, enabled = !remote.busy) { remote.change { serve(true) } }
+            switcher()
+        },
+    )
+}
+
+/** Shows the other phones. */
 @Composable
 private fun Switcher(phones: Phones, inUse: Phone, use: (String) -> Unit, add: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(
-            Modifier.clickable(onClickLabel = "Choose another phone", role = Role.DropdownList) { open = true }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(inUse.title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(painterResource(R.drawable.ic_down), null)
-        }
+        HeaderButton("Change phone", Symbol.DOWN, after = true) { open = true }
         DropdownMenu(open, { open = false }) {
             for (phone in phones.all.sortedBy { it.title.lowercase() }) DropdownMenuItem(
                 text = { Text(phone.title) },
