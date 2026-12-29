@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,6 +42,8 @@ import io.github.lazydroidhost.design.Pose
 import io.github.lazydroidhost.design.StateMark
 import io.github.lazydroidhost.design.Symbol
 import io.github.lazydroidhost.design.SymbolButton
+import io.github.lazydroidhost.design.WholeWidth
+import io.github.lazydroidhost.design.inRows
 import io.github.lazydroidhost.design.many
 import io.github.lazydroidhost.design.palette
 
@@ -69,32 +72,36 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
         for (phone in all) key(phone.id) {
             val state = states[phone.id]
             val status = state?.status
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val grey = state != null && (status == null || status.awake == false)
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (grey) palette.asleepHead else palette.head), Alignment.Center) { Droid(asleep = grey, size = 38.dp) }
-                    Column(Modifier.weight(1f)) {
-                        Text(phone.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Muted(phone.address)
+            Box(Modifier.inRows()) {
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val grey = state != null && (status == null || status.awake == false)
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (grey) palette.asleepHead else palette.head), Alignment.Center) { Droid(asleep = grey, size = 38.dp) }
+                        Column(Modifier.weight(1f)) {
+                            Text(phone.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Muted(phone.address)
+                        }
+                        status?.phone?.batteryPercent?.let { StateMark("$it%", Symbol.BATTERY, MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    status?.phone?.batteryPercent?.let { StateMark("$it%", Symbol.BATTERY, MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                Muted(
-                    (if (phone.id == phones.inUseId) "In use. " else "") + when {
-                        state == null -> "Asking\u2026"
-                        status == null -> if (state.silent) "No answer." else "It answers, but doesn't let this app in."
-                        status.awake == false -> "Its websites are asleep."
-                        else -> many(status.sites.size.toLong(), "website") + "."
-                    },
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (phone.id != phones.inUseId) Button(onClick = { use(phone.id) }) { Text("Use") }
-                    OutlinedButton(onClick = { edit(phone.id) }) { Text("Edit") }
-                    TextButton(onClick = { forgetting = phone.id }) { Text("Forget", color = MaterialTheme.colorScheme.error) }
+                    Muted(
+                        (if (phone.id == phones.inUseId) "In use. " else "") + when {
+                            state == null -> "Asking\u2026"
+                            status == null -> if (state.silent) "No answer." else "It answers, but doesn't let this app in."
+                            status.awake == false -> "Its websites are asleep."
+                            else -> many(status.sites.size.toLong(), "website") + "."
+                        },
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (phone.id != phones.inUseId) Button(onClick = { use(phone.id) }) { Text("Use") }
+                        OutlinedButton(onClick = { edit(phone.id) }) { Text("Edit") }
+                        TextButton(onClick = { forgetting = phone.id }) { Text("Forget", color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
         }
-        SymbolButton("Connect to another phone", Symbol.ADD, Modifier.fillMaxWidth(), onClick = add)
+        WholeWidth {
+            SymbolButton("Connect to another phone", Symbol.ADD, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onClick = add)
+        }
         if (phones.inUse == null) OwnSettings(app)
     }
     val phone = phones.all.firstOrNull { it.id == forgetting } ?: return
