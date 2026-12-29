@@ -3,15 +3,19 @@ package io.github.lazydroidhost.companion.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,43 +26,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.Site
 import io.github.lazydroidhost.companion.api.Status
-import io.github.lazydroidhost.companion.data.Phone
 
-/** The website [id] of [phone]: how it is, and its log. */
+/** The website [id] of the phone in use: how it is, its log, and its settings. */
 @Composable
-internal fun SiteScreen(client: PhoneClient, phone: Phone, live: Live, id: String, edit: () -> Unit, back: () -> Unit) {
+internal fun SiteScreen(remote: Remote, id: String, edit: () -> Unit, back: () -> Unit) {
     var tab by rememberSaveable(id) { mutableIntStateOf(0) }
-    val site = live.status?.sites?.firstOrNull { it.id == id }
+    val site = remote.status?.sites?.firstOrNull { it.id == id }
     val scroll = rememberScrollState()
     Page(
-        title = {
-            Column {
-                Title(site?.name ?: "Website")
-                Muted("on ${phone.title}")
-            }
-        },
+        title = { TitleOn(site?.name ?: "Website", remote.phone) },
         back, scroll,
         tabs = {
             SecondaryTabRow(tab) {
-                listOf("Overview", "Log").forEachIndexed { index, title -> Tab(index == tab, { tab = index }, text = { Text(title) }) }
+                listOf("Overview", "Log", "Settings").forEachIndexed { index, title -> Tab(index == tab, { tab = index }, text = { Text(title) }) }
             }
         },
     ) {
-        WithStatus(live, phone, edit) { status ->
+        WithStatus(remote, edit) { status ->
             when {
-                site == null -> Muted("This website is no longer on ${phone.title}.")
-                tab == 0 -> Overview(site, status)
-                else -> LogView(client, site.id, status.settings.siteLogDays, scroll, program = site.program != null)
+                site == null -> Muted("This website is no longer on ${remote.phone.title}.")
+                tab == 0 -> Overview(site, status, remote)
+                tab == 2 -> SiteSettings(site, status, remote, removed = back)
+                else -> LogView(remote.client, site.id, status.settings.siteLogDays, scroll, program = site.program != null)
             }
         }
     }
 }
 
 @Composable
-private fun Overview(site: Site, status: Status) {
+private fun Overview(site: Site, status: Status, remote: Remote) {
+    val free = !remote.busy && site.activity == "idle"
     Section("Website") {
         if (site.repo == null) Muted("Nothing is installed yet. Visitors see a welcome page.") else SelectionContainer { Text(site.repo) }
         Activity(site)
@@ -70,6 +69,11 @@ private fun Overview(site: Site, status: Status) {
         }
         if (status.settings.statistics) Visits(site)
         site.diskBytes?.takeIf { it > 0 }?.let { Muted("Needs ${bytes(it)} of storage.") }
+        if (site.repo != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (site.available != null) Button(enabled = free, onClick = { remote.change { install(site.id) } }) { Text("Install") }
+            // As on the phone itself: with automatic updates, what it finds is installed.
+            OutlinedButton(enabled = free, onClick = { remote.change { if (site.updates == "automatic") install(site.id) else check(site.id) } }) { Text("Check now") }
+        }
     }
     Section("Addresses") {
         val links = LocalUriHandler.current
@@ -117,6 +121,11 @@ private fun Overview(site: Site, status: Status) {
                 Muted(listOfNotNull(version.repo.takeIf { mixed }, "installed ${ago(status.time - version.installedAt)}", version.bytes?.let(::bytes)).joinToString(", "))
             }
             if (version.live) Text("Live", color = MaterialTheme.colorScheme.primary)
+            else TextButton(enabled = free, onClick = {
+                remote.ask("Go live with ${version.tag} on ${remote.phone.title}?", "Visitors of ${site.name} then see it instead of ${site.live ?: "the welcome page"}.", "Go live") {
+                    remote.change { activate(site.id, version.id) }
+                }
+            }) { Text("Go live") }
         }
     }
 }

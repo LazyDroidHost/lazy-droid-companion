@@ -41,20 +41,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.R
-import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
 
 private enum class Tab(val title: String, @param:DrawableRes val icon: Int) {
     WEBSITES("Websites", R.drawable.ic_websites),
     LOG("Log", R.drawable.ic_log),
+    SETTINGS("Settings", R.drawable.ic_settings),
     PHONES("Phones", R.drawable.ic_phones),
 }
 
 /** Stands for a phone that isn't saved yet where otherwise its ID goes. */
 private const val NEW = "new"
 
-/** The whole app: three sections for the phone in use, and the form to connect to one on top of them. */
+/** The whole app: the sections for the phone in use, and the form to connect to one on top of them. */
 @Composable
 fun AppScreen(app: CompanionApp) {
     val phones by app.store.phones.collectAsStateWithLifecycle()
@@ -77,8 +77,12 @@ fun AppScreen(app: CompanionApp) {
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     // A second tap on a section leads back to its start, for example from one website to all of them.
     var openId by rememberSaveable(phone?.id) { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable(phone?.id) { mutableStateOf(false) }
     fun go(to: Tab) {
-        if (to == tab) openId = null
+        if (to == tab) {
+            openId = null
+            adding = false
+        }
         tab = to
     }
     Scaffold(
@@ -101,20 +105,32 @@ fun AppScreen(app: CompanionApp) {
                     }, edit = { form = it }) { form = NEW }
                     // Nothing of one phone may stay on the screen under the name of another.
                     else -> key(phone) {
-                        val client = remember { PhoneClient(app.http, phone) }
-                        val live by rememberLive(phone, client)
+                        val remote = rememberRemote(app, phone)
+                        Dialogs(remote)
                         val switcher = @Composable { Switcher(phones, phone, { id -> app.store.update { it.using(id) } }) { form = NEW } }
                         val edit = { form = phone.id }
                         when {
                             tab == Tab.LOG -> {
                                 val scroll = rememberScrollState()
-                                Page(switcher, scroll = scroll) { LogView(client, site = null, days = live.status?.settings?.appLogDays, scroll) }
+                                Page(switcher, scroll = scroll) { LogView(remote.client, site = null, days = remote.status?.settings?.appLogDays, scroll) }
+                            }
+                            tab == Tab.SETTINGS -> Page(switcher) { WithStatus(remote, edit) { SettingsScreen(it, remote) } }
+                            adding -> {
+                                BackHandler { adding = false }
+                                AddScreen(remote, { adding = false }) { id ->
+                                    // Unless the user has gone back in the meantime.
+                                    if (adding) openId = id
+                                    adding = false
+                                }
                             }
                             openId != null -> {
-                                BackHandler { openId = null }
-                                SiteScreen(client, phone, live, openId!!, edit) { openId = null }
+                                val id = openId!!
+                                // A removal can take a while. By then, another website may be open.
+                                val close = { if (openId == id) openId = null }
+                                BackHandler(onBack = close)
+                                SiteScreen(remote, id, edit, close)
                             }
-                            else -> Page(switcher) { WithStatus(live, phone, edit) { WebsitesScreen(it, phone) { id -> openId = id } } }
+                            else -> Page(switcher) { WithStatus(remote, edit) { WebsitesScreen(it, phone, { id -> openId = id }) { adding = true } } }
                         }
                     }
                 }

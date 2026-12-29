@@ -12,12 +12,17 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 /** Something went wrong. [message] is written for the user, and never has a key in it. */
@@ -38,7 +43,33 @@ data class LogQuery(
 
 /** Speaks to one phone that runs LazyDroidHost. */
 class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
-    suspend fun status(): Status = get(Status.serializer(), url("status").build())
+    /** Sent only once. Otherwise a bad connection could add a website twice. */
+    private val once = http.newBuilder().retryOnConnectionFailure(false).build()
+
+    suspend fun status(): Status = send(Status.serializer(), url("status").build())
+
+    // These answer right away, and the phone goes on by itself. Its status says what comes of it.
+
+    /** Adds a website and installs its newest release. */
+    suspend fun add(repo: String): Site = send(Site.serializer(), url("sites").build(), "POST", buildJsonObject { put("repo", repo) })
+
+    suspend fun check(site: String) = act("POST", "sites", site, "check")
+    suspend fun install(site: String) = act("POST", "sites", site, "install")
+
+    /** Goes live with a version that is on the phone. */
+    suspend fun activate(site: String, version: String) = act("POST", "sites", site, "versions", version, "activate")
+
+    /** [fields] as in docs/API.md. The phone checks the values, and a mistake changes nothing. */
+    suspend fun change(site: String, fields: JsonObject) = act("PATCH", "sites", site, fields = fields)
+
+    /** Removes it with all its versions. */
+    suspend fun remove(site: String) = act("DELETE", "sites", site)
+
+    suspend fun changeSettings(fields: JsonObject) = act("PATCH", "settings", fields = fields)
+
+    /** Looks for a new version of LazyDroidHost. */
+    suspend fun checkApp() = act("POST", "app", "check")
+    suspend fun installApp() = act("POST", "app", "install")
 
     suspend fun log(query: LogQuery): LogPage {
         val url = if (query.site == null) url("log") else url("sites", query.site, if (query.printed) "output" else "log")
@@ -47,15 +78,24 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
         if (!query.bots) url.addQueryParameter("bots", "false")
         query.before?.let { url.addQueryParameter("before", "$it") }
         query.after?.let { url.addQueryParameter("after", "$it") }
-        return get(LogPage.serializer(), url.build())
+        return send(LogPage.serializer(), url.build())
     }
 
     private fun url(vararg path: String): HttpUrl.Builder =
         phone.address.toHttpUrl().newBuilder().addPathSegments("api/v1").apply { path.forEach(::addPathSegment) }
 
-    private suspend fun <T> get(type: DeserializationStrategy<T>, url: HttpUrl): T {
+    /** Only whether it worked matters. */
+    private suspend fun act(method: String, vararg path: String, fields: JsonObject? = null) = ask(url(*path).build(), method, fields) { }
+
+    private suspend fun <T> send(type: DeserializationStrategy<T>, url: HttpUrl, method: String = "GET", fields: JsonObject? = null): T =
+        ask(url, method, fields) { json.decodeFromString(type, it) }
+
+    /** Hands the text of the answer to [read]. Everything that goes wrong is a [PhoneException]. */
+    private suspend fun <T> ask(url: HttpUrl, method: String, fields: JsonObject?, read: (String) -> T): T {
+        val changes = method != "GET"
         val request = try {
             Request.Builder().url(url)
+                .method(method, (fields?.toString() ?: "").toRequestBody(JSON).takeIf { method == "POST" || method == "PATCH" })
                 .header("Authorization", "Bearer ${phone.key}")
                 .header("User-Agent", "lazy-droid-companion/${BuildConfig.VERSION_NAME}")
                 .apply {
@@ -69,35 +109,36 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
             throw PhoneException("The saved key can't be sent. Enter it again.")
         }
         return suspendCancellableCoroutine { waiting ->
-            val call = http.newCall(request)
+            val call = (if (changes) once else http).newCall(request)
             waiting.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(unreachable(e))
+                override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(unreachable(e, changes))
 
                 override fun onResponse(call: Call, response: Response) {
-                    val answer = runCatching { response.use { read(type, it) } }
-                    answer.fold(waiting::resume) { waiting.resumeWithException(it as? PhoneException ?: unreachable(it)) }
+                    val answer = runCatching {
+                        try {
+                            read(response.use(::textOf))
+                        } catch (e: SerializationException) {
+                            throw PhoneException("${phone.title} gave an answer that this app doesn't understand.", e)
+                        }
+                    }
+                    answer.fold(waiting::resume) { waiting.resumeWithException(it as? PhoneException ?: unreachable(it, changes)) }
                 }
             })
         }
     }
 
-    private fun <T> read(type: DeserializationStrategy<T>, response: Response): T {
+    private fun textOf(response: Response): String {
+        if (response.code == 204) return ""
         val fromPhone = response.header("Content-Type").orEmpty().startsWith("application/json")
         if (fromPhone) {
             val source = response.body.source()
             if (source.request(MOST_BYTES + 1)) throw PhoneException("The answer of ${phone.title} is too long.")
             val text = source.buffer.readUtf8()
-            try {
-                if (response.isSuccessful) return json.decodeFromString(type, text)
-                val said = json.decodeFromString(Refusal.serializer(), text).error
-                if (said.startsWith("There is nothing at this address")) {
-                    throw PhoneException("LazyDroidHost on ${phone.title} is too old for this. Update it there.")
-                }
-                if (said.isNotEmpty()) throw PhoneException(said)
-            } catch (e: SerializationException) {
-                throw PhoneException("${phone.title} gave an answer that this app doesn't understand.", e)
-            }
+            if (response.isSuccessful) return text
+            val said = json.decodeFromString(Refusal.serializer(), text).error
+            if (TOO_OLD.any { it in said }) throw PhoneException("LazyDroidHost on ${phone.title} is too old for this. Update it first.")
+            if (said.isNotEmpty()) throw PhoneException(said)
         }
         if ("cloudflareaccess.com" in response.header("Location").orEmpty() || (response.code == 403 && !fromPhone)) {
             throw PhoneException("Cloudflare Access is in front of ${phone.title}. It needs a valid service token.")
@@ -105,16 +146,20 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
         throw PhoneException("Something answered at ${phone.address}, but it isn't LazyDroidHost, or its server is off (HTTP ${response.code}).")
     }
 
-    private fun unreachable(e: Throwable) = PhoneException(
+    private fun unreachable(e: Throwable, changes: Boolean) = PhoneException(
         when (e) {
             is UnknownHostException -> "${phone.address} can't be found. Check the address, and if this device is online."
             is SSLException -> "There is no secure connection to ${phone.address}."
             else -> "${phone.title} doesn't answer. Is LazyDroidHost running, and is this device on the same network?"
-        },
+        } + if (changes) " It isn't sure if the change got there, so look before you try again." else "",
         e,
     )
 
     companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /** What a phone says to a request or a setting that is newer than its LazyDroidHost. */
+        private val TOO_OLD = listOf("There is nothing at this address", "\" isn't a setting", "Use GET", "Use POST")
         private const val MOST_BYTES = 16L * 1024 * 1024
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 

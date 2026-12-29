@@ -1,20 +1,25 @@
 # LazyDroid Companion
 
 **Manage your [LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-hosting) phones from another Android phone or
-tablet.** See how they are, what they serve, and what happened, for as many phones as you like.
+tablet.** See how they are and what they serve, and add, update or change websites, for as many phones as you like.
 
-> **In development.** There is no release yet, and so far the app only shows things. To change something, use the
-> [admin page](https://github.com/LazyDroidHost/lazy-droid-hosting/blob/main/docs/ADMIN.md) or
+> **In development.** There is no release yet. What the app can't do so far is on the
+> [admin page](https://github.com/LazyDroidHost/lazy-droid-hosting/blob/main/docs/ADMIN.md) of the phone and in
 > [`ldh`](https://github.com/LazyDroidHost/ldh).
 
 ## What it does
 
 - **Several phones.** Give each one a name, and switch between them with a tap on the name at the top.
 - **Status.** Battery, memory, storage, the version of LazyDroidHost, your own domain, and the last problems.
-- **Websites.** What is live, its addresses, visits, versions, and what needs a look.
+- **Websites.** What is live, its addresses, visits, versions, and what needs a look. Add and remove websites, install
+  releases, go back to an older version, and change the settings of each.
 - **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, or leave out bots.
 
-Next: install releases, go back to an older version, add and change websites, and see statistics.
+- **Settings of LazyDroidHost**, and its updates.
+
+Before something is removed or replaced, the app asks, and says on which phone.
+
+Not yet: statistics, the settings of web apps, the token for your own domain, and backups.
 
 ## Connect to a phone
 
@@ -35,17 +40,7 @@ You need Android 9 or newer.
 
 ## Contributing
 
-Bug reports, fixes and ideas are welcome. You need **JDK 25** and the **Android SDK**:
-
-```sh
-./gradlew assembleDebug                      # APK in app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest lintDebug        # unit tests and Android's own checks
-```
-
-Without them, open a pull request: CI builds the app and attaches it to the run, as `lazydroid-companion-debug-apk`.
-
-The [API](https://github.com/LazyDroidHost/lazy-droid-hosting/blob/main/docs/API.md) belongs to LazyDroidHost. The rules
-for work in this repository are in [`DOX.md`](DOX.md).
+Bug reports, fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build the app.
 
 ## License
 

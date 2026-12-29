@@ -8,6 +8,7 @@ import io.github.lazydroidhost.companion.ui.dayName
 import io.github.lazydroidhost.companion.ui.details
 import io.github.lazydroidhost.companion.ui.many
 import io.github.lazydroidhost.companion.ui.percent
+import io.github.lazydroidhost.companion.ui.port
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,6 +29,10 @@ class FormatsTest {
         )
         val today = LocalDate.of(2026, 12, 29)
         assertEquals(listOf("Today", "Yesterday", "Sunday, Dec 27"), (0L..2L).map { dayName(today.minusDays(it), today) })
+    }
+
+    @Test fun aPortIsSentAsANumber() {
+        assertEquals(listOf("8095", "\"80a\""), listOf("8095", "80a").map { port(it).toString() })
     }
 
     @Test fun requests() {
