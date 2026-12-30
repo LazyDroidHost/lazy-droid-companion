@@ -173,7 +173,10 @@ data class Site(
     val program: Program? = null,
     /** Null if it's no web app, or if it doesn't want to know anything. */
     val appSettings: AppSettings? = null,
-)
+) {
+    /** What in the live version can't be used, although it works. */
+    val warning: String? get() = versions.firstOrNull { it.live }?.warning
+}
 
 /** What a web app wants to know from the user. [version] is the one that asks. With [waiting], it only goes live once it knows enough. */
 @Serializable
@@ -200,6 +203,8 @@ data class AppSetting(
 @Serializable
 data class Version(
     val id: String = "", val tag: String = "", val repo: String = "", val installedAt: Long = 0, val live: Boolean = false, val bytes: Long? = null,
+    /** What in it can't be used, although it works. Null if there is nothing, or if the phone doesn't know this yet. */
+    val warning: String? = null,
 )
 
 /** [kind] is domain, temporary or local. */
