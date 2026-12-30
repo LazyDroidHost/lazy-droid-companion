@@ -76,7 +76,7 @@ internal fun BackupCard(status: Status, remote: Remote) {
     Section("Backup", Symbol.SAVE) {
         Muted(
             "A file with the websites of $phone, their ports and all settings, for example to move to another phone. " +
-                "What web apps were told, the token for the own domain, certificates and the admin page aren't in it.",
+                "What web apps were told, the token for the own domain, the logins for git servers, certificates and the admin page aren't in it.",
         )
         result?.let { if (it.good) StateMark(it.text, Symbol.GOOD) else Wrong(it.text) }
         if (saving) Working("Asking $phone", null)
@@ -95,9 +95,12 @@ internal fun BackupCard(status: Status, remote: Remote) {
 private fun consequences(backup: BackupFile, status: Status, phone: String): String {
     val lost = status.sites.filter { site -> site.repo != null && !backup.keeps(site.id, site.repo) }
     return listOfNotNull(
-        "From the backup: ${backup.sites.joinToString { it.title }.ifEmpty { "no websites" }}. The phone downloads their newest releases from GitHub.",
+        "From the backup: ${backup.sites.joinToString { it.title }.ifEmpty { "no websites" }}. The phone downloads their newest versions.",
         lost.takeIf { it.isNotEmpty() }?.let { all ->
             "Removed from $phone: ${all.joinToString { "${it.name} (port ${it.port})" }}" + if (all.any { it.program != null }) ", with all the data that web apps have stored." else "."
+        },
+        backup.gitServers.filter { it.login != "NONE" && status.gitServers.orEmpty().none { here -> here.id == it.id } }.takeIf { it.isNotEmpty() }?.let { all ->
+            "Then enter the login again on $phone for ${all.joinToString { it.name }}, under Settings > Git servers. No backup has the logins in it."
         },
         "The own domain stays switched ${if (status.settings.ownDomain) "on" else "off"}.",
     ).joinToString("\n\n")

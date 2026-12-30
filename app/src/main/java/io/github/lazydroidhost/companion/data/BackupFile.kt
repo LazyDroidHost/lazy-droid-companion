@@ -11,19 +11,27 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * A backup that a phone made, as far as this app has to understand it: enough to say what a restore would do. The phone checks
  * the rest, and has its own words for what is wrong.
  */
-class BackupFile private constructor(private val all: JsonObject, val sites: List<Site>) {
+class BackupFile private constructor(private val all: JsonObject, val sites: List<Site>, val gitServers: List<Server>) {
     @Serializable
     data class Site(val id: String = "", val port: Int = 0, val repo: Repo? = null) {
         val title get() = "${repo?.name ?: "New website"} (port $port)"
     }
 
     @Serializable
-    data class Repo(val owner: String = "", val name: String = "") {
-        override fun toString() = "$owner/$name"
+    data class Repo(val owner: String = "", val name: String = "", val git: Git? = null) {
+        /** The same as in the status of the phone. */
+        override fun toString() = listOfNotNull(git?.host, owner.ifEmpty { null }, name).joinToString("/")
     }
 
+    /** Only if it comes from a git server. */
     @Serializable
-    private data class Head(val app: String = "", val sites: List<Site>? = null)
+    data class Git(val host: String = "")
+
+    @Serializable
+    data class Server(val id: String = "", val name: String = "", /** SSH_KEY, PASSWORD or NONE */ val login: String = "")
+
+    @Serializable
+    private data class Head(val app: String = "", val sites: List<Site>? = null, val gitServers: List<Server> = emptyList())
 
     /** Whether the website with this [id] would still show what is in [repo]. */
     fun keeps(id: String, repo: String) = sites.any { it.id == id && "${it.repo}".equals(repo, ignoreCase = true) }
@@ -40,7 +48,7 @@ class BackupFile private constructor(private val all: JsonObject, val sites: Lis
         fun read(text: String): BackupFile? = try {
             val all = json.parseToJsonElement(text) as? JsonObject
             val head = all?.let { json.decodeFromJsonElement<Head>(it) }
-            if (head?.app == "LazyDroidHost" && head.sites != null) BackupFile(all, head.sites) else null
+            if (head?.app == "LazyDroidHost" && head.sites != null) BackupFile(all, head.sites, head.gitServers) else null
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {

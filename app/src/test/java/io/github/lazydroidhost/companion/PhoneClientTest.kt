@@ -7,6 +7,7 @@ import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.api.Site
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.ui.shown
+import io.github.lazydroidhost.companion.ui.Source
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -150,9 +151,21 @@ class PhoneClientTest {
         assertEquals("/api/v1/sites/main/output?limit=5", server.takeRequest().path)
     }
 
+    @Test fun knowsWhereAWebsiteComesFrom() = runBlocking {
+        answer("""{"gitServers":[{"id":"s1","name":"Home","address":"ssh://git@git.example.com","login":"ssh-key","publicKey":"ssh-ed25519 AAAA","ready":false,"sites":["a"]}],
+            "sites":[{"id":"a","repo":"git.example.com/group/part/blog","gitServer":"s1","branch":"pages"},{"id":"b","repo":"me/blog"}]}""")
+        val status = client().status()
+        assertEquals("Home" to false, status.gitServers!!.single().run { name to ready })
+        assertEquals(listOf(Source("group/part/blog", "s1", "pages"), Source("me/blog", null, "ldh")), status.sites.map(Source::of))
+        assertEquals(Source("", null, "ldh"), Source.of(null))
+        // An older phone knows only the repository.
+        assertEquals("""{"repo":"me/blog"}""", Source("me/blog", null, "ldh").fields().toString())
+        assertEquals("""{"repo":"me/blog","gitServer":"s1","branch":"pages"}""", Source("me/blog", "s1", "pages").fields().toString())
+    }
+
     @Test fun changes() = runBlocking {
         answer("""{"id":"new","name":"blog","activity":"checking"}""", 201)
-        assertEquals("new", client().add("me/blog").id)
+        assertEquals("new", client().add(Source("me/blog", null, "ldh").fields()).id)
         for (code in listOf(202, 202, 202, 200, 200, 202, 202)) answer("{}", code)
         server.enqueue(MockResponse().setResponseCode(204))
         client().run {
@@ -221,7 +234,7 @@ class PhoneClientTest {
 
     @Test fun aChangeIsSentOnlyOnce() {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
-        val e = assertThrows(PhoneException::class.java) { runBlocking { client().add("me/blog") } }
+        val e = assertThrows(PhoneException::class.java) { runBlocking { client().add(Source("me/blog", null, "ldh").fields()) } }
         assertTrue(e.message, "look before you try again" in e.message)
         assertEquals(1, server.requestCount)
         answer("""{"error":"blog uses this port."}""", 400)

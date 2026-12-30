@@ -74,6 +74,7 @@ private fun Overview(site: Site, status: Status, remote: Remote, openSettings: (
     val free = !remote.busy && site.activity == "idle"
     Section("Website", Symbol.WEBSITE) {
         if (site.repo == null) Muted("Nothing is installed yet. Visitors see a welcome page.") else SelectionContainer { Text(site.repo) }
+        site.branch?.let { Muted("Branch $it") }
         val checked = site.checkedAt?.let { "Last checked ${ago(status.time - it)}. " }.orEmpty()
         val mode = when (site.updates) {
             "automatic" -> "New releases are installed automatically."

@@ -18,6 +18,8 @@ data class Status(
     val sites: List<Site> = emptyList(),
     /** Those on the phone, for HTTPS. They are only added there. */
     val certificates: List<Certificate> = emptyList(),
+    /** Where websites can come from, next to GitHub's releases. They are only added there. Null if the phone doesn't know them yet. */
+    val gitServers: List<GitServer>? = null,
     /** The small apps in which web apps run. They are only installed on the phone. */
     val runners: List<Runner> = emptyList(),
     val problems: List<Problem> = emptyList(),
@@ -114,11 +116,31 @@ data class Certificate(
     val admin: Boolean = false,
 )
 
+/** A git server, without its password or private key. */
+@Serializable
+data class GitServer(
+    val id: String = "",
+    val name: String = "",
+    /** Such as "ssh://git@git.example.com:2222". */
+    val address: String = "",
+    /** ssh-key, password or none */
+    val login: String = "",
+    val publicKey: String? = null,
+    /** Whether the password or key is on the phone. */
+    val ready: Boolean = true,
+    /** The IDs of the websites that come from there. */
+    val sites: List<String> = emptyList(),
+)
+
 @Serializable
 data class Site(
     val id: String = "",
     val name: String = "",
+    /** "owner/repo" on GitHub, or with the name of its git server in front. */
     val repo: String? = null,
+    /** The ID of one of the [Status.gitServers]. Null if it comes from GitHub's releases. */
+    val gitServer: String? = null,
+    val branch: String? = null,
     val port: Int = 0,
     /** automatic, ask or off */
     val updates: String = "",

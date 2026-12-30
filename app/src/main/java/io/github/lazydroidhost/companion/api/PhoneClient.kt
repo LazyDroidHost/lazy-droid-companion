@@ -93,8 +93,8 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
 
     // These answer right away, and the phone goes on by itself. Its status says what comes of it.
 
-    /** Adds a website and installs its newest release. */
-    suspend fun add(repo: String): Site = send(Site.serializer(), url("sites").build(), "POST", buildJsonObject { put("repo", repo) })
+    /** Adds a website and installs its newest version. [source] says where it comes from. */
+    suspend fun add(source: JsonObject): Site = send(Site.serializer(), url("sites").build(), "POST", source)
 
     suspend fun check(site: String) = act("POST", "sites", site, "check")
     suspend fun install(site: String) = act("POST", "sites", site, "install")
