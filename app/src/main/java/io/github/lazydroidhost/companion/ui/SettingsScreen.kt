@@ -39,6 +39,7 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
         SwitchRow("Statistics", "Counts visits and what LazyDroidHost needs, without storing who visited.", settings.statistics, Symbol.STATISTICS, free) { on -> set("statistics", on) }
     }
     DomainCard(status, remote)
+    status.gitServers?.let { GitServersCard(it, status, remote.phone.title) }
     if (settings.appLogDays != null && settings.siteLogDays != null) Section("Logs", Symbol.LOG) {
         Text("Keep the log of LazyDroidHost for", style = MaterialTheme.typography.titleMedium)
         Days(settings.appLogDays, listOf(7, 30, 90), free) { remote.change { changeSettings(buildJsonObject { put("appLogDays", it) }) } }

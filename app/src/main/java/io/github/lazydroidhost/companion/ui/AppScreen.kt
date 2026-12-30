@@ -101,7 +101,7 @@ fun AppScreen(app: CompanionApp) {
                     }
                     adding -> {
                         BackHandler { adding = false }
-                        AddScreen(remote, { adding = false }) { id ->
+                        AddScreen(remote, remote.status, { adding = false }) { id ->
                             // Unless the user has gone back in the meantime.
                             if (adding) {
                                 openId = id

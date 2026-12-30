@@ -238,7 +238,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 - `update/` works like the one in `LazyDroidHost/lazy-droid-host`. A mistake found in one is most likely in both.
 - All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
 - On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
-- Certificates are only added on the phone, never through this app: their keys would travel.
+- Certificates and git servers are only added on the phone, never through this app: their keys and passwords would travel. This app shows them, with the public keys, and chooses them for a website.
 - **Everything about Cloudflare on the phone is view only here:** the switch for the own domain and the tunnel token are only in LazyDroidHost (decision of the owner). A restored backup keeps the switch as it is, too. The Access service token in the form for a phone is something else: this app needs it to get through to the phone.
 - The pictures in `images/` are for `README.md`: `<name>-light.webp` and `<name>-dark.webp`. Take them with released apps on an emulator, only with invented data.
 - What a web app was told can be secret. The phone never sends those values back, and what the user types stays in `remember` until it's saved.
@@ -268,6 +268,7 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 - **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`.
 - **Certificates of phones** — looks at a phone's certificate, asks the user to compare it, and then trusts exactly that one. Start: `api/Tls.kt`. Files: `api/PhoneClient.kt`, `ui/ConnectScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`.
 - **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
+- **Where websites come from** — GitHub's releases or a branch on a git server, and the servers that are on the phone. Start: `ui/SourceForm.kt`. Files: `ui/SiteSettings.kt`, `ui/SettingsScreen.kt`, `api/Models.kt`, `data/BackupFile.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
 - **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`.
 - **Start and Stop** — wakes the websites up or puts them to sleep, if the phone can do that. Start: `ui/AppScreen.kt`. Files: `api/PhoneClient.kt`.

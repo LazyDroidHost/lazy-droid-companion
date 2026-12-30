@@ -16,7 +16,7 @@ tablet.** See how they are and what they serve, and add, update or change websit
 - **Status.** Battery, processor, memory, storage, the version of LazyDroidHost, your own domain, and the last problems.
 - **Websites.** What is live, its addresses, visits, versions, and what needs a look. Add and remove websites, install
   releases, go back to an older version, and change the settings of each. That includes HTTPS on the local network, with the
-  certificates that are on the phone.
+  certificates that are on the phone, and websites from a private repository or another git server that the phone knows.
 - **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
 - **Web apps.** Fill in the settings that a web app asks for, and let it share a Runner that is already on the phone.
 - **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, leave out bots, or delete a log.
@@ -27,8 +27,8 @@ tablet.** See how they are and what they serve, and add, update or change websit
 
 Before something is removed or replaced, the app asks, and says on which phone.
 
-**Only on the phone itself,** on purpose: your own domain and the token of its Cloudflare Tunnel, certificates, and installing
-Runners. This app shows how they are.
+**Only on the phone itself,** on purpose: your own domain and the token of its Cloudflare Tunnel, certificates, git servers with
+their logins, and installing Runners. This app shows how they are.
 
 No second Android device? The [admin page](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/ADMIN.md) does the
 same in a browser, and [`ldh`](https://github.com/LazyDroidHost/ldh-cli) on the command line.

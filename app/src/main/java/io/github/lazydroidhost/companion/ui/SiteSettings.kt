@@ -42,16 +42,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private const val PACKAGES = "A public GitHub repository whose releases have a site.zip, or for web apps with a program, an ldh-app.zip."
-
-/** Asks for the repository of a new website. */
+/** Asks where a new website comes from. */
 @Composable
-internal fun AddScreen(remote: Remote, back: () -> Unit, added: (String) -> Unit) {
+internal fun AddScreen(remote: Remote, status: Status?, back: () -> Unit, added: (String) -> Unit) {
     Page({ Header("Add a website", "on ${remote.phone.title}", asleep = remote.asleep, back = back) }) {
-        Muted(PACKAGES)
-        Entry("Repository", "", "owner/repo", KeyboardType.Uri, "Install", !remote.busy) { repo ->
-            remote.change({ add(repo) }) { added(it.id) }
-        }
+        SourceForm(null, status, remote.phone.title, !remote.busy) { source -> remote.change({ add(source.fields()) }) { added(it.id) } }
         if (remote.busy) Working("Adding it to ${remote.phone.title}", null)
     }
 }
@@ -65,12 +60,12 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
 
     site.appSettings?.let { AppSettingsCard(site, it, remote) }
     Section("Website", Symbol.WEBSITE) {
-        Muted(PACKAGES)
-        Entry("Repository", site.repo.orEmpty(), "owner/repo", KeyboardType.Uri, "Install", free) { repo ->
-            if (site.repo == null) set { put("repo", repo) }
-            else remote.ask("Replace ${site.name} on $phone?", "The phone installs $repo in its place. Visitors then see that website.", "Replace") { set { put("repo", repo) } }
+        SourceForm(site, status, phone, free) { source ->
+            fun install() = remote.change { change(site.id, source.fields()) }
+            if (site.repo == null) install()
+            else remote.ask("Replace ${site.name} on $phone?", "The phone installs ${source.repo}${if (source.server == null) "" else " from the branch ${source.branch}"} in its place. Visitors then see that website.", "Replace") { install() }
         }
-        Text("New releases", style = MaterialTheme.typography.titleMedium)
+        Text(if (site.gitServer == null) "New releases" else "New versions", style = MaterialTheme.typography.titleMedium)
         Modes(site.updates, free) { set { put("updates", it) } }
         // Only web apps with a program are signed.
         if (site.allowUnsigned != null && (site.allowUnsigned || site.unsigned != null || site.program != null)) SwitchRow(
@@ -112,7 +107,7 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
         remote.ask(
             "Remove ${site.name} from $phone?",
             "It goes offline, and its versions are deleted from the phone" + (if (site.program != null) ", with all the data it has stored" else "") +
-                ". The repository on GitHub stays as it is.",
+                ". The repository stays as it is.",
             "Remove",
         ) { remote.change({ remove(site.id) }) { removed() } }
     }) { Text("Remove this website", color = if (free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }

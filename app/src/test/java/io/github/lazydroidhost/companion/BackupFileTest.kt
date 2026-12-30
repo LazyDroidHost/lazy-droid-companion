@@ -26,6 +26,16 @@ class BackupFileTest {
         assertTrue(sent, "\"later\":{\"a\":[1]}" in sent && "\"later\":1" in sent && "\"format\":1" in sent)
     }
 
+    @Test fun knowsWebsitesFromGitServers() {
+        val backup = BackupFile.read(
+            """{"app":"LazyDroidHost","format":2,"sites":[{"id":"a","port":8090,"repo":{"owner":"me","name":"blog","git":{"server":"s1","host":"git.example.com","branch":"ldh"}}}],
+                "gitServers":[{"id":"s1","name":"Home","scheme":"ssh","host":"git.example.com","login":"SSH_KEY"}]}""",
+        )!!
+        assertTrue(backup.keeps("a", "git.example.com/me/blog"))
+        assertFalse(backup.keeps("a", "me/blog"))
+        assertEquals("Home" to "SSH_KEY", backup.gitServers.single().run { name to login })
+    }
+
     @Test fun refusesOtherFiles() {
         for (other in listOf("", "hello", "[]", "{}", "null", """{"app":"Other","sites":[]}""", """{"app":"LazyDroidHost"}""", """{"app":"LazyDroidHost","sites":7}""")) {
             assertNull(other, BackupFile.read(other))
