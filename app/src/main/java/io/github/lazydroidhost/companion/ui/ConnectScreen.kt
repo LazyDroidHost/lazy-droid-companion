@@ -1,7 +1,13 @@
 package io.github.lazydroidhost.companion.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -17,13 +23,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
 import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
+import io.github.lazydroidhost.companion.api.Shown
 import io.github.lazydroidhost.companion.data.Address
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
@@ -47,6 +57,9 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
     var key by remember { mutableStateOf("") }
     var accessId by remember { mutableStateOf("") }
     var accessSecret by remember { mutableStateOf("") }
+    // The fingerprint of the certificate that the user has compared.
+    var trusted by rememberSaveable { mutableStateOf(saved?.certificate) }
+    var offer by remember { mutableStateOf<Shown?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -73,8 +86,15 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         busy = true
         scope.launch {
             try {
-                PhoneClient(app.http, phone).status()
-                app.store.update { it.with(phone) }
+                // Before anything else, so that the key only goes to a phone that the user has recognized.
+                val shown = PhoneClient(app.http, phone).certificate()
+                if (shown != null && !shown.known && shown.fingerprint != trusted) {
+                    offer = shown
+                    return@launch
+                }
+                val whole = phone.copy(certificate = shown?.takeIf { !it.known }?.fingerprint)
+                PhoneClient(app.http, whole).status()
+                app.store.update { it.with(whole) }
                 done(saved == null)
             } catch (e: PhoneException) {
                 problem = e.message
@@ -91,10 +111,10 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         if (saved == null) {
             Muted("This app manages phones that run LazyDroidHost. In LazyDroidHost on that phone, open Connect and turn on the admin page. It shows the address and a key.")
         }
-        Field("Address", address, "http://192.168.1.50:8089", KeyboardType.Uri) { address = it }
-        if (Address.parse(address)?.let(Address::isOpen) == true) Muted("This connection isn't encrypted. Use it only on a network you trust.")
+        Field("Address", address, "http://192.168.1.50:8089", KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)) { address = it }
+        if (Address.parse(address)?.let(Address::isOpen) == true) Muted("This connection isn't encrypted. Use it only on a network you trust. A newer LazyDroidHost can encrypt it: $WHERE_HTTPS_IS.")
         Secret("Key", key, saved?.key != null) { key = it }
-        Field("Name, if you like", name, "attic") { name = it }
+        Field("Name, if you like", name, "A8+ (local)", KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next)) { name = it }
         SwitchRow("Cloudflare Access", "Only if you put it in front of the phone. It needs a service token.", access, Symbol.KEY) { access = it }
         if (access) {
             Secret("Client ID", accessId, saved?.accessId != null) { accessId = it }
@@ -106,15 +126,41 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
             Text(if (saved == null) "Connect" else "Save")
         }
     }
+    offer?.let { shown ->
+        CertificateQuestion(shown, changed = trusted != null, cancel = { offer = null }) {
+            trusted = shown.fingerprint
+            offer = null
+            connect()
+        }
+    }
 }
 
+/** Nobody vouches for a certificate that a phone made itself. So the user compares it. [changed] if there was another one before. */
 @Composable
-private fun Field(label: String, value: String, example: String, type: KeyboardType = KeyboardType.Text, change: (String) -> Unit) = OutlinedTextField(
+private fun CertificateQuestion(shown: Shown, changed: Boolean, cancel: () -> Unit, trust: () -> Unit) = AlertDialog(
+    onDismissRequest = cancel,
+    title = { Text("Is this your phone?") },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (changed) Text("This isn't the certificate from last time. That's fine if somebody changed it on the phone.")
+            Text("Android doesn't know the certificate at this address. Compare its fingerprint with the one in LazyDroidHost on the phone: $WHERE_HTTPS_IS. Trust it only if they are the same.")
+            SelectionContainer { Text(shown.fingerprint, fontFamily = FontFamily.Monospace) }
+            Muted("Valid until ${date(shown.expiresAt)}. Nothing was sent to the phone yet, not even the key.")
+        }
+    },
+    confirmButton = { TextButton(onClick = trust) { Text("Trust it") } },
+    dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
+)
+
+private const val WHERE_HTTPS_IS = "Connect > Admin page > HTTPS"
+
+@Composable
+private fun Field(label: String, value: String, example: String, keyboard: KeyboardOptions, change: (String) -> Unit) = OutlinedTextField(
     value, change, Modifier.fillMaxWidth(),
     label = { Text(label) },
     placeholder = { Text(example) },
     singleLine = true,
-    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type, imeAction = ImeAction.Next),
+    keyboardOptions = keyboard,
 )
 
 /** With [saved], there is one already, which stays if this is empty. */

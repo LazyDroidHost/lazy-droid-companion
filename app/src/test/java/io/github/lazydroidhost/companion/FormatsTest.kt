@@ -1,12 +1,15 @@
 package io.github.lazydroidhost.companion
 
+import io.github.lazydroidhost.companion.api.Certificate
 import io.github.lazydroidhost.companion.api.LoggedRequest
 import io.github.lazydroidhost.companion.ui.ago
 import io.github.lazydroidhost.companion.ui.dayName
 import io.github.lazydroidhost.companion.ui.details
 import io.github.lazydroidhost.companion.ui.port
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormatsTest {
@@ -18,6 +21,13 @@ class FormatsTest {
         )
         val today = LocalDate.of(2026, 12, 29)
         assertEquals(listOf("Today", "Yesterday", "Sunday, Dec 27"), (0L..2L).map { dayName(today.minusDays(it), today) })
+    }
+
+    @Test fun certificates() {
+        val one = Certificate(names = listOf("192.168.1.50", "phone.example.com"), expiresAt = 1_798_588_800_000, fingerprint = "AB:CD")
+        assertEquals("Valid for 192.168.1.50, phone.example.com, until Dec 30, 2026. SHA-256 fingerprint: AB:CD", details(one, 0, ZoneOffset.UTC))
+        assertEquals("Valid for no address, expired Dec 30, 2026. SHA-256 fingerprint: AB:CD", details(one.copy(names = emptyList()), Long.MAX_VALUE, ZoneOffset.UTC))
+        assertNull(details(one.copy(fingerprint = null), 0))
     }
 
     @Test fun aPortIsSentAsANumber() {

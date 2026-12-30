@@ -5,6 +5,7 @@ import io.github.lazydroidhost.companion.data.Phone
 import java.io.IOException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -26,8 +27,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-/** Something went wrong. [message] is written for the user, and never has a key in it. With [silent], there was no answer at all. */
-class PhoneException(override val message: String, cause: Throwable? = null, val silent: Boolean = false) : IOException(message, cause)
+/**
+ * Something went wrong. [message] is written for the user, and never has a key in it. With [silent], there was no answer at all.
+ * With [stranger], something answered with a certificate that nobody has compared, and got nothing.
+ */
+class PhoneException(override val message: String, cause: Throwable? = null, val silent: Boolean = false, val stranger: Boolean = false) :
+    IOException(message, cause)
 
 /** Which log, and which part of it. [before] and [after] are numbers of entries. */
 data class LogQuery(
@@ -43,12 +48,35 @@ data class LogQuery(
 )
 
 /** Speaks to one phone that runs LazyDroidHost. */
-class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
+class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
+    /** The phone's own certificate is good for this phone only. */
+    private val http = phone.certificate?.let { Tls.trusting(plain, it) } ?: plain
+
     /**
      * Sent only once. Otherwise a bad connection could add a website twice. And on a new connection, because the phone may have
      * closed the last one, which only shows after something was sent.
      */
     private val once = http.newBuilder().retryOnConnectionFailure(false).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
+
+    /** Looks at the certificate of the phone without sending anything, not even the key. Null if the address has no HTTPS. */
+    suspend fun certificate(): Shown? {
+        val address = phone.address.toHttpUrl()
+        if (!address.isHttps) return null
+        val seen = AtomicReference<Shown>()
+        val call = Tls.looking(plain, seen::set).newCall(Request.Builder().url(address).build())
+        return suspendCancellableCoroutine { waiting ->
+            waiting.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) =
+                    seen.get()?.let(waiting::resume) ?: waiting.resumeWithException(unreachable(e, changes = false))
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.close()
+                    waiting.resumeWithException(IllegalStateException("It never lets a request through"))
+                }
+            })
+        }
+    }
 
     suspend fun status(): Status = send(Status.serializer(), url("status").build())
 
@@ -159,14 +187,21 @@ class PhoneClient(private val http: OkHttpClient, private val phone: Phone) {
         throw PhoneException("Something answered at ${phone.address}, but it isn't LazyDroidHost, or its server is off (HTTP ${response.code}).", silent = !response.isSuccessful && response.code >= 500)
     }
 
-    private fun unreachable(e: Throwable, changes: Boolean) = PhoneException(
-        when (e) {
-            is UnknownHostException -> "${phone.address} can't be found. Check the address, and if this device is online."
-            is SSLException -> "There is no secure connection to ${phone.address}."
-            else -> "${phone.title} doesn't answer. Is LazyDroidHost running, and is this device on the same network?"
-        } + if (changes) " It isn't sure if the change got there, so look before you try again." else "",
-        e, silent = true,
-    )
+    private fun unreachable(e: Throwable, changes: Boolean): PhoneException {
+        if (Tls.isAboutTheCertificate(e)) return PhoneException(
+            (if (phone.certificate == null) "${phone.title} has a certificate that you haven't compared yet" else "${phone.title} has another certificate than the one you compared") +
+                ", so nothing was sent to it. If somebody changed it on the phone, edit the phone in this app, and compare the new one.",
+            e, stranger = true,
+        )
+        return PhoneException(
+            when (e) {
+                is UnknownHostException -> "${phone.address} can't be found. Check the address, and if this device is online."
+                is SSLException -> "There is no secure connection to ${phone.address}."
+                else -> "${phone.title} doesn't answer. Is LazyDroidHost running, and is this device on the same network?"
+            } + if (changes) " It isn't sure if the change got there, so look before you try again." else "",
+            e, silent = true,
+        )
+    }
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()

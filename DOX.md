@@ -228,12 +228,15 @@ When the owning doc lies inside a nested root, make the update there — but say
 - Older and newer versions of LazyDroidHost have to work with it. Every field in `api/Models.kt` has a default, and unknown ones are ignored. What an older one can't do, the app says so.
 - The keys and Access secrets of the phones are stored only through `data/SecretBox.kt`. They never go into logs, error messages, `toString`, backups, or the saved state of a screen.
 - The key never follows a redirect: Cloudflare Access redirects to another server.
+- With HTTPS, nothing is sent before the certificate is trusted, not even the path. Trusted is what Android trusts for that address, or exactly the certificate whose fingerprint the user has compared (`Phone.certificate`). That one is good for this phone only. When it changes, the app stops, says so, and asks again only when the user edits the phone. All of this is in `api/Tls.kt`: no other code may accept a certificate.
 - What is on the screen always belongs to the phone whose name is above it. Anything from a phone is kept under its `Phone` object, and is gone when another one is in use.
-- Use the words of `ldh`: a phone is "in use", has a name, or else goes by its address. The rules for names and addresses are those of `ldh`. After the phone in use is forgotten, the user chooses if several are left.
+- Use the words of `ldh`: a phone is "in use", has a name, or else goes by its address. The rules for names (`Phones.problem`) and addresses (`Address.parse`) are those of `ldh`: change them in both. Names are free-form, but can't be mistaken for an address or an option of a command. After the phone in use is forgotten, the user chooses if several are left.
 - Before something is removed or replaced on a phone, the question names that phone.
 - A change is sent only once, never again by itself: a website could be added twice. If there is no answer, the app says that it isn't sure. The phone checks the values, and what it says is shown as it is.
 - All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
-- Phones on the local network have no encryption, so the app allows plain `http`, and says so when somebody connects that way.
+- On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
+- Certificates are only added on the phone, never through this app: their keys would travel.
+- A setting that an older LazyDroidHost doesn't send is null in `api/Models.kt`, not false. Then the app doesn't show it.
 
 ### Work Guidance
 
@@ -248,7 +251,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 ### Verification
 
 - `./gradlew testDebugUnitTest lintDebug assembleDebug`, with JDK 25.
-- Logic that doesn't need a device gets a unit test. `PhoneClientTest.kt` plays a phone.
+- Logic that doesn't need a device gets a unit test. `PhoneClientTest.kt` plays a phone, and `TlsTest.kt` one with HTTPS.
 - Changes to screens, storage or the connection are also tried against LazyDroidHost on emulators, with Android 9 (API 28) and Android 16 (API 36). Never on the owner's phone.
 
 ## Feature Map
@@ -257,6 +260,7 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 
 - **Several phones** — saves them, their names, and which one is in use. Start: `data/Phones.kt`. Files: `data/PhoneStore.kt`, `data/SecretBox.kt`, `data/Address.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`.
 - **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`.
+- **Certificates of phones** — looks at a phone's certificate, asks the user to compare it, and then trusts exactly that one. Start: `api/Tls.kt`. Files: `api/PhoneClient.kt`, `ui/ConnectScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`.
 - **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
 - **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`.
