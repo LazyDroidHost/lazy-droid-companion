@@ -3,7 +3,7 @@
 **Manage your [LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-host) phones from another Android phone or
 tablet.** See how they are and what they serve, and add, update or change websites, for as many phones as you like.
 
-> **In development.** There are early test versions. What the app can't do so far is on the
+> **A release candidate for 1.0.** What the app can't do so far is on the
 > [admin page](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/ADMIN.md) of the phone and in
 > [`ldh`](https://github.com/LazyDroidHost/ldh-cli).
 

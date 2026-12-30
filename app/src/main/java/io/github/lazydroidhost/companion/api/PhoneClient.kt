@@ -2,6 +2,7 @@ package io.github.lazydroidhost.companion.api
 
 import io.github.lazydroidhost.companion.BuildConfig
 import io.github.lazydroidhost.companion.data.Phone
+import java.io.EOFException
 import java.io.IOException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
@@ -194,9 +195,11 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
             e, stranger = true,
         )
         return PhoneException(
-            when (e) {
-                is UnknownHostException -> "${phone.address} can't be found. Check the address, and if this device is online."
-                is SSLException -> "There is no secure connection to ${phone.address}."
+            when {
+                e is UnknownHostException -> "${phone.address} can't be found. Check the address, and if this device is online."
+                e is SSLException -> "There is no secure connection to ${phone.address}."
+                // Something is there, but it hung up. That's how the phone treats a request without encryption at a port for HTTPS.
+                e is EOFException || e.cause is EOFException -> "${phone.title} ended the connection." + if (phone.address.startsWith("http://")) " If HTTPS is on there, start the address with https." else ""
                 else -> "${phone.title} doesn't answer. Is LazyDroidHost running, and is this device on the same network?"
             } + if (changes) " It isn't sure if the change got there, so look before you try again." else "",
             e, silent = true,

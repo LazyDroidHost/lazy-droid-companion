@@ -80,7 +80,7 @@ internal fun Statistics.shown(all: List<Site>) = Stats(
     pages.shown(), missing.shown(), referrers.shown(), countries.shown(), statuses.shown(),
     // Its place in the list decides about its color. One that isn't in the list has none.
     sites.map { one -> io.github.lazydroidhost.design.SiteNumbers(one.id, one.name, all.placeOf(one.id), one.total.shown()) },
-    load.map { io.github.lazydroidhost.design.Load(it.time, it.cpuPercent, it.memoryBytes) },
+    load.map { io.github.lazydroidhost.design.Load(it.time, it.cpuPercent, it.memoryBytes, it.diskBytes) },
 )
 
 private fun List<Site>.placeOf(id: String?) = indexOfFirst { it.id == id }.let { if (it < 0) Int.MAX_VALUE else it }

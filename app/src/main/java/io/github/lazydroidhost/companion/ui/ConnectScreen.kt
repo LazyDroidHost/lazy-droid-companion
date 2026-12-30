@@ -144,7 +144,8 @@ private fun CertificateQuestion(shown: Shown, changed: Boolean, cancel: () -> Un
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (changed) Text("This isn't the certificate from last time. That's fine if somebody changed it on the phone.")
             Text("Android doesn't know the certificate at this address. Compare its fingerprint with the one in LazyDroidHost on the phone: $WHERE_HTTPS_IS. Trust it only if they are the same.")
-            SelectionContainer { Text(shown.fingerprint, fontFamily = FontFamily.Monospace) }
+            // In rows of 8, the same as in LazyDroidHost.
+            SelectionContainer { Text(shown.fingerprint.chunked(24).joinToString("\n"), fontFamily = FontFamily.Monospace) }
             Muted("Valid until ${date(shown.expiresAt)}. Nothing was sent to the phone yet, not even the key.")
         }
     },

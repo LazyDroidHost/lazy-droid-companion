@@ -176,6 +176,12 @@ class PhoneClientTest {
         )
     }
 
+    @Test fun plainHttpAtAPortForHttps() {
+        repeat(2) { server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)) }
+        val e = assertThrows(PhoneException::class.java) { runBlocking { client().status() } }
+        assertTrue(e.message, "start the address with https" in e.message)
+    }
+
     @Test fun aChangeIsSentOnlyOnce() {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         val e = assertThrows(PhoneException::class.java) { runBlocking { client().add("me/blog") } }
