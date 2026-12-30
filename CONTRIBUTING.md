@@ -31,8 +31,8 @@ Push a version tag. The release workflow builds a signed APK, checks which key s
 
 | Tag | Published as |
 | --- | --- |
-| `v0.1.0-beta.1` | Pre-release |
-| `v0.1.0` | Full release |
+| `v1.1.0-beta.1`, `v1.1.0-rc.1` | Pre-release |
+| `v1.1.0` | Full release |
 
 To test the signing without publishing, start the workflow by hand: `gh workflow run release.yml`.
 
