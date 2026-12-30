@@ -19,6 +19,7 @@ tablet.** See how they are and what they serve, and add, update or change websit
 - **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
 - **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, or leave out bots.
 - **Settings of LazyDroidHost**, and its updates.
+- **Updates of this app**, by itself if you like.
 - **Dark or light**, or whatever your device uses.
 
 Before something is removed or replaced, the app asks, and says on which phone.
@@ -33,7 +34,21 @@ You need Android 9 or newer.
    [Releases page](https://github.com/LazyDroidHost/ldh-companion/releases), and download the newest `.apk` file.
 2. Open the file. Android asks you once to allow your browser to install apps.
 
-The app doesn't look for new versions by itself yet. To update, do the same with a newer file. Your phones stay saved.
+## Update
+
+The app looks for new versions of itself every few hours, and shows a card at the top of **Websites** when there is one. Tap
+**Update**. The first time, Android asks you to allow this app to install apps. It only installs its own updates. Your phones
+stay saved.
+
+Under **Settings** > **This app**, you can choose:
+
+| | What happens |
+| --- | --- |
+| **Install automatically** | Needs Android 12 or newer. The update comes over Wi-Fi, while you don't use the app |
+| **Ask first** | You get a notification, if you allow them there. This is the choice at the start |
+| **Don't check** | Only **Check now** looks for a new version |
+
+Up to `v1.0.0-rc.1`, the app can't do this. Install the next version by hand, the same way as the first one.
 
 ## Connect to a phone
 
@@ -50,7 +65,8 @@ The app doesn't look for new versions by itself yet. To update, do the same with
 ## Your keys
 
 - They are stored encrypted, and only on this device. They are in no backup, so a new device needs them again.
-- The app speaks only to the phones you connect to. No accounts, no tracking.
+- The app speaks only to the phones you connect to, and to GitHub for its own new versions. GitHub never gets your keys or
+  addresses of your phones. No accounts, no tracking.
 - With an address that starts with `http://`, the key isn't encrypted on its way. Use that only on a network you trust, or
   turn on HTTPS for the admin page in LazyDroidHost. Then edit the phone here, because its address changes.
 - If a phone suddenly has another certificate, the app sends it nothing and tells you. If somebody changed it on the phone,

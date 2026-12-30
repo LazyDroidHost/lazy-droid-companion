@@ -8,13 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.lazydroidhost.companion.BuildConfig
-import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.Status
-import io.github.lazydroidhost.design.LookRow
 import io.github.lazydroidhost.design.Muted
 import io.github.lazydroidhost.design.Section
 import io.github.lazydroidhost.design.SwitchRow
@@ -58,13 +53,6 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
         Days(settings.siteLogDays, listOf(0, 1, 7, 30, 90), free) { remote.change { changeSettings(buildJsonObject { put("siteLogDays", it) }) } }
     }
     Muted("More is on the phone itself, on its admin page, and in ldh.")
-}
-
-/** What belongs to this app, and not to a phone. */
-@Composable
-internal fun OwnSettings(app: CompanionApp) {
-    val look by app.look.look.collectAsStateWithLifecycle()
-    Section("This app", Symbol.SCREEN, BuildConfig.VERSION_NAME) { LookRow(look, app.look::choose) }
 }
 
 /** The version of LazyDroidHost, and what happens with new ones. */

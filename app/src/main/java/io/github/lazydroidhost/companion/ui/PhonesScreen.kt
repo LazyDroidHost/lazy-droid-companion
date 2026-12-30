@@ -70,6 +70,7 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
         },
         columns = true,
     ) {
+        if (phones.inUse == null) UpdateCard(app)
         for (phone in all) key(phone.id) {
             val state = states[phone.id]
             val status = state?.status

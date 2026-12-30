@@ -233,6 +233,9 @@ When the owning doc lies inside a nested root, make the update there — but say
 - Use the words of `ldh`: a phone is "in use", has a name, or else goes by its address. The rules for names (`Phones.problem`) and addresses (`Address.parse`) are those of `ldh`: change them in both. Names are free-form, but can't be mistaken for an address or an option of a command. After the phone in use is forgotten, the user chooses if several are left.
 - Before something is removed or replaced on a phone, the question names that phone.
 - A change is sent only once, never again by itself: a website could be added twice. If there is no answer, the app says that it isn't sure. The phone checks the values, and what it says is shown as it is.
+- The app updates itself from the releases of this repository. It finds them by the tag and the name of the file, `ldh-companion-<tag>.apk`, which `.github/workflows/release.yml` sets: never change either. Android refuses a file with another signature.
+- An update by itself never comes while somebody looks at the app, because it closes the app. Requests to GitHub have an HTTP client of their own, which never gets anything about a phone.
+- `update/` works like the one in `LazyDroidHost/lazy-droid-host`. A mistake found in one is most likely in both.
 - All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
 - On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
 - Certificates are only added on the phone, never through this app: their keys would travel.
@@ -267,6 +270,7 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 - **Start and Stop** — wakes the websites up or puts them to sleep, if the phone can do that. Start: `ui/AppScreen.kt`. Files: `api/PhoneClient.kt`.
 - **Statistics** — what visitors did and what the phone needs, for all websites or one. Start: `ui/StatisticsScreen.kt`. Files: `api/Models.kt`, `design/`.
 - **Look** — auto, dark or light, chosen under Settings. Start: `ui/SettingsScreen.kt`. Files: `ui/MainActivity.kt`, `design/`, `app/src/main/res/values-night/`.
+- **Updates of this app** — looks for new versions, also while the app is closed, and installs them. Start: `update/AppUpdater.kt`. Files: `update/`, `CompanionApp.kt`, `ui/UpdateCards.kt`, `app/src/main/AndroidManifest.xml`, `app/src/test/java/io/github/lazydroidhost/companion/update/`.
 - **Logs** — what happened to the app and each website, also live. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
 - **Screens** — the menu, the header with the phone switcher, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
 - **Checks and signed releases** — tests, lint and a debug APK for each pull request; a signed APK for each tag. Start: `.github/workflows/release.yml`. Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
