@@ -14,6 +14,8 @@ data class Phone(
     /** A service token for Cloudflare Access. */
     val accessId: String? = null,
     val accessSecret: String? = null,
+    /** The SHA-256 fingerprint of the certificate that the phone made itself, once the user has compared it. Null if Android trusts it anyway. */
+    val certificate: String? = null,
 ) {
     /** What the user calls the phone, or else its address without http://. The same as in `ldh`. */
     val title get() = name ?: address.substringAfter("://")
@@ -41,7 +43,7 @@ data class Phones(val all: List<Phone> = emptyList(), val inUseId: String? = nul
 
     /** Why [phone] can't be saved, or null if it can. */
     fun problem(phone: Phone): String? {
-        if (phone.name != null && !NAME.matches(phone.name)) return "A name has only letters, digits, dots, hyphens and underscores."
+        phone.name?.let(::nameProblem)?.let { return it }
         val others = all.filter { it.id != phone.id }
         others.firstOrNull { it.address == phone.address }?.let { return "You are already connected to this phone. It's ${it.title}." }
         if (others.any { it.title.equals(phone.title, ignoreCase = true) }) return "Another phone is already called ${phone.title}."
@@ -49,7 +51,19 @@ data class Phones(val all: List<Phone> = emptyList(), val inUseId: String? = nul
     }
 
     companion object {
-        private val NAME = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*""")
+        private const val LONGEST_NAME = 40
+        private val HOST_AND_PORT = Regex("""\S+:\d+""")
+
+        /** Why a phone can't have this [name], or null if it can. The same rules as in `ldh`, where a name can be typed as part of a command. */
+        private fun nameProblem(name: String): String? = when {
+            name.isBlank() -> "A name can't be empty."
+            name.codePointCount(0, name.length) > LONGEST_NAME -> "A name has at most $LONGEST_NAME characters."
+            // The second kind changes the direction of the text around it, so a name could look like another one.
+            name.any { it.isISOControl() || it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' } -> "A name can't have line breaks or invisible characters."
+            name.startsWith("-") -> "A name can't start with a hyphen."
+            "://" in name || HOST_AND_PORT.matches(name) -> "This looks like an address. Choose another name."
+            else -> null
+        }
 
         /** Anything else can't be sent. Most likely, something else was copied along with it. */
         fun canBeSent(secret: String) = secret.isNotEmpty() && secret.all { it in '!'..'~' }

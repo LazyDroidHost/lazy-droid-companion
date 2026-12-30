@@ -16,6 +16,8 @@ data class Status(
     val domain: Domain = Domain(),
     val settings: Settings = Settings(),
     val sites: List<Site> = emptyList(),
+    /** Those on the phone, for HTTPS. They are only added there. */
+    val certificates: List<Certificate> = emptyList(),
     val problems: List<Problem> = emptyList(),
     val usage: Usage? = null,
 )
@@ -84,6 +86,24 @@ data class Part(
 @Serializable
 data class Problem(val source: String = "", val site: String? = null, val message: String = "", val since: Long = 0, val until: Long? = null)
 
+/** For HTTPS on the local network. Several websites can share one. What the phone can't read is null. */
+@Serializable
+data class Certificate(
+    val id: String = "",
+    val name: String = "",
+    /** self-signed, pem or pkcs12 */
+    val kind: String = "",
+    /** The names and addresses it is for. */
+    val names: List<String> = emptyList(),
+    val expiresAt: Long? = null,
+    /** SHA-256, as AB:CD:... */
+    val fingerprint: String? = null,
+    /** The IDs of the websites that use it. */
+    val sites: List<String> = emptyList(),
+    /** Whether the admin page uses it. */
+    val admin: Boolean = false,
+)
+
 @Serializable
 data class Site(
     val id: String = "",
@@ -95,6 +115,16 @@ data class Site(
     val singlePageApp: Boolean = false,
     val localNetwork: Boolean = false,
     val temporaryAddress: Boolean = false,
+    /** Only for the local network. Null if the phone doesn't know HTTPS yet. */
+    val https: Boolean? = null,
+    /** Null until HTTPS was on for the first time. */
+    val httpsPort: Int? = null,
+    /** The ID of one of the [Status.certificates]. */
+    val certificate: String? = null,
+    /** Whether a web app may come without a signature. Null if the phone doesn't know this yet. */
+    val allowUnsigned: Boolean? = null,
+    /** The release that wasn't installed because it has no signature. */
+    val unsigned: String? = null,
     /** Null while it's the welcome page. */
     val live: String? = null,
     val available: String? = null,
@@ -125,7 +155,13 @@ data class Recent(val requests: Long = 0, val visitors: Long = 0, val bytes: Lon
 
 /** [state] is off, needs-runner, needs-settings, starting, running or resting. */
 @Serializable
-data class Program(val state: String = "", val runner: Int? = null, val trial: Boolean = false)
+data class Program(
+    val state: String = "",
+    val runner: Int? = null,
+    val trial: Boolean = false,
+    /** The key that signed it. Null if nobody did, or if the phone is too old to say: then [Site.allowUnsigned] is null too. */
+    val signer: String? = null,
+)
 
 /** What visitors did, on all websites or on one. [sites] and [load] are only there for all. */
 @Serializable
@@ -162,7 +198,7 @@ data class SiteNumbers(val id: String = "", val name: String = "", val total: Nu
 
 /** Null while the server was off. */
 @Serializable
-data class Load(val time: Long = 0, val cpuPercent: Double? = null, val memoryBytes: Long? = null)
+data class Load(val time: Long = 0, val cpuPercent: Double? = null, val memoryBytes: Long? = null, val diskBytes: Long? = null)
 
 /** The [entries] from the newest to the oldest. With [more], there are older ones. */
 @Serializable

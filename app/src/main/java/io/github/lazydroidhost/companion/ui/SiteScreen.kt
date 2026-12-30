@@ -121,6 +121,8 @@ private fun Overview(site: Site, status: Status, remote: Remote) {
                 },
             )
             if (program.runner != null && program.state != "needs-runner") Muted("In Runner ${program.runner}")
+            // A phone that doesn't know about unsigned releases only installs signed ones.
+            if (site.allowUnsigned != null && program.signer == null) Muted("This version isn't signed, so nobody can tell if it comes from its makers.")
             if (program.trial) Muted("This version is new and still has to prove itself. If it fails, the one before it comes back.")
         }
     }

@@ -1,5 +1,6 @@
 package io.github.lazydroidhost.companion.ui
 
+import io.github.lazydroidhost.companion.api.Certificate
 import io.github.lazydroidhost.companion.api.LoggedRequest
 import io.github.lazydroidhost.design.bytes
 import io.github.lazydroidhost.design.countryName
@@ -37,6 +38,16 @@ internal fun dayName(day: LocalDate, today: LocalDate): String = when (day) {
 
 internal fun clock(time: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ENGLISH).format(Instant.ofEpochMilli(time).atZone(zone))
+
+/** "Dec 30, 2026" */
+internal fun date(time: Long, zone: ZoneId = ZoneId.systemDefault()): String = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH).format(dayOf(time, zone))
+
+/** What to know about a certificate, or null if the phone can't read it. [now] is the phone's clock. */
+internal fun details(certificate: Certificate, now: Long, zone: ZoneId = ZoneId.systemDefault()): String? {
+    val fingerprint = certificate.fingerprint ?: return null
+    val until = certificate.expiresAt?.let { ", ${if (it < now) "expired" else "until"} ${date(it, zone)}" }.orEmpty()
+    return "Valid for ${certificate.names.joinToString(", ").ifEmpty { "no address" }}$until. SHA-256 fingerprint: $fingerprint"
+}
 
 /** Everything about a request but its path and status. */
 internal fun details(request: LoggedRequest): String = listOfNotNull(

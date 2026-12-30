@@ -1,5 +1,6 @@
 package io.github.lazydroidhost.companion
 
+import io.github.lazydroidhost.companion.api.Certificate
 import io.github.lazydroidhost.companion.api.LogQuery
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
@@ -109,8 +110,30 @@ class PhoneClientTest {
         answer("""{"app":{"version":"0.1.0-beta.11"},"phone":{},"sites":[{"id":"main"}]}""")
         val status = client().status()
         assertNull(status.settings.siteLogDays)
-        assertNull(status.sites.single().last24h)
+        val site = status.sites.single()
+        assertNull(site.last24h)
+        // Null, not false: then the app doesn't offer what the phone can't do.
+        assertNull(site.https)
+        assertNull(site.allowUnsigned)
+        assertTrue(status.certificates.isEmpty())
         assertNull(server.takeRequest().getHeader("CF-Access-Client-Id"))
+    }
+
+    @Test fun httpsAndSignatures() = runBlocking {
+        answer(
+            """{"sites":[{"id":"main","https":true,"httpsPort":8490,"certificate":"c1","allowUnsigned":false,"unsigned":"v3","program":{"state":"running","signer":null}},
+            {"id":"b","https":false,"httpsPort":null,"certificate":null,"allowUnsigned":true,"unsigned":null,"program":{"state":"running","signer":"AB"}}],
+            "certificates":[{"id":"c1","name":"Home","kind":"pem","names":["*.example.com"],"expiresAt":9,"fingerprint":"AB:CD","sites":["main"],"admin":true},
+            {"id":"c2","name":"Broken","kind":"pkcs12","names":[],"expiresAt":null,"fingerprint":null,"sites":[],"admin":false}]}""",
+        )
+        val status = client().status()
+        val (main, other) = status.sites
+        assertEquals(listOf(true, 8490, "c1", false, "v3", null), main.run { listOf(https, httpsPort, certificate, allowUnsigned, unsigned, program?.signer) })
+        assertEquals(listOf(false, null, null, true, null, "AB"), other.run { listOf(https, httpsPort, certificate, allowUnsigned, unsigned, program?.signer) })
+        assertEquals(Certificate("c1", "Home", "pem", listOf("*.example.com"), 9, "AB:CD", listOf("main"), true), status.certificates.first())
+        assertNull(status.certificates.last().fingerprint)
+        answer("""{"load":[{"time":1,"diskBytes":7},{"time":2}]}""")
+        assertEquals(listOf(7L, null), client().statistics(null, "24h").load.map { it.diskBytes })
     }
 
     @Test fun logs() = runBlocking {
@@ -151,6 +174,12 @@ class PhoneClientTest {
             ),
             sent,
         )
+    }
+
+    @Test fun plainHttpAtAPortForHttps() {
+        repeat(2) { server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)) }
+        val e = assertThrows(PhoneException::class.java) { runBlocking { client().status() } }
+        assertTrue(e.message, "start the address with https" in e.message)
     }
 
     @Test fun aChangeIsSentOnlyOnce() {

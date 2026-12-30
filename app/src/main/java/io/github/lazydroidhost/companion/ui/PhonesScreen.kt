@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,7 +79,7 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
                         val grey = state != null && (status == null || status.awake == false)
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (grey) palette.asleepHead else palette.head), Alignment.Center) { Droid(asleep = grey, size = 38.dp) }
                         Column(Modifier.weight(1f)) {
-                            Text(phone.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(phone.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Muted(phone.address)
                         }
                         status?.phone?.batteryPercent?.let { StateMark("$it%", Symbol.BATTERY, MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -86,6 +87,7 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
                     Muted(
                         (if (phone.id == phones.inUseId) "In use. " else "") + when {
                             state == null -> "Asking\u2026"
+                            state.stranger -> "It has a certificate that you haven't compared. Edit it here to do that."
                             status == null -> if (state.silent) "No answer." else "It answers, but doesn't let this app in."
                             status.awake == false -> "Its websites are asleep."
                             else -> many(status.sites.size.toLong(), "website") + "."
@@ -119,14 +121,17 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
     )
 }
 
-/** What a phone said last. Without a [status], it didn't, or it doesn't know the key. */
-private class PhoneState(val status: Status?, val silent: Boolean)
+/** What a phone said last. Without a [status], it didn't, or it doesn't know the key, or it's a [stranger] by its certificate. */
+private class PhoneState(val status: Status?, val silent: Boolean = false, val stranger: Boolean = false)
 
 @Composable
-private fun rememberState(app: CompanionApp, phone: Phone): PhoneState? = rememberAnswer(phone, every = 15_000) {
-    try {
-        PhoneState(PhoneClient(app.http, phone).status(), false)
-    } catch (e: PhoneException) {
-        PhoneState(null, e.silent)
+private fun rememberState(app: CompanionApp, phone: Phone): PhoneState? {
+    val client = remember(phone) { PhoneClient(app.http, phone) }
+    return rememberAnswer(phone, every = 15_000) {
+        try {
+            PhoneState(client.status())
+        } catch (e: PhoneException) {
+            PhoneState(null, e.silent, e.stranger)
+        }
     }
 }
