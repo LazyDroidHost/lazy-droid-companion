@@ -120,6 +120,7 @@ internal fun Activity(site: Site) {
     }
     if (site.program?.state == "starting") Muted("Its program is starting.")
     site.problems.forEach { Wrong(it) }
+    site.warning?.let { Wrong(it) }
 }
 
 /** What went wrong while nobody was looking. */

@@ -61,6 +61,14 @@ class PhoneClientTest {
         assertEquals("s3cret", request.getHeader("CF-Access-Client-Secret"))
     }
 
+    @Test fun `knows what can't be used in the live version`() = runBlocking {
+        fun versions(live: String) = listOf("v2", "v1").joinToString { """{"id":"$it","tag":"$it","live":${it == live}${if (it == "v2") ",\"warning\":\"Line 3\"" else ""}}""" }
+        for ((live, warning) in listOf("v2" to "Line 3", "v1" to null, "" to null)) {
+            answer("""{"sites":[{"id":"main","versions":[${versions(live)}]}]}""")
+            assertEquals(live, warning, client().status().sites.single().warning)
+        }
+    }
+
     @Test fun statistics() = runBlocking {
         answer(
             """{"site":null,"range":"7d","collecting":true,"total":{"requests":10,"visitors":3,"views":4,"bytes":99,"bots":1,"errors":2,"medianMs":null,"slowMs":8.5,"cpuMs":5},
