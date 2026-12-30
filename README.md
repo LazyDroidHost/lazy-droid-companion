@@ -3,6 +3,12 @@
 **Manage your [LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-host) phones from another Android phone or
 tablet.** See how they are and what they serve, and add, update or change websites, for as many phones as you like.
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/list-dark.webp"><img src="images/list-light.webp" alt="The Websites screen: how the phone is, and its four websites with their visitors." width="210" height="463" loading="lazy"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/site-dark.webp"><img src="images/site-light.webp" alt="One website: version, visitors, storage and addresses." width="210" height="463" loading="lazy"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/trust-dark.webp"><img src="images/trust-light.webp" alt="The app shows the fingerprint of a certificate, and asks whether this is your phone." width="210" height="463" loading="lazy"></picture>
+</p>
+
 > **A release candidate for 1.0.** What the app can't do so far is on the
 > [admin page](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/ADMIN.md) of the phone and in
 > [`ldh`](https://github.com/LazyDroidHost/ldh-cli).
@@ -17,14 +23,17 @@ tablet.** See how they are and what they serve, and add, update or change websit
   releases, go back to an older version, and change the settings of each. That includes HTTPS on the local network, with the
   certificates that are on the phone.
 - **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
-- **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, or leave out bots.
+- **Web apps.** Fill in the settings that a web app asks for, and let it share a Runner that is already on the phone.
+- **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, leave out bots, or delete a log.
+- **Backup.** Save the websites and settings of a phone to a file, and restore them, also on another phone.
 - **Settings of LazyDroidHost**, and its updates.
 - **Updates of this app**, by itself if you like.
 - **Dark or light**, or whatever your device uses.
 
 Before something is removed or replaced, the app asks, and says on which phone.
 
-Not yet: the settings of web apps, the token for your own domain, adding certificates, and backups.
+**Only on the phone itself,** on purpose: your own domain and the token of its Cloudflare Tunnel, certificates, and installing
+Runners. This app shows how they are.
 
 ## Install
 
@@ -33,6 +42,12 @@ You need Android 9 or newer.
 1. On the device from which you want to manage your phones, open the
    [Releases page](https://github.com/LazyDroidHost/ldh-companion/releases), and download the newest `.apk` file.
 2. Open the file. Android asks you once to allow your browser to install apps.
+
+**During 2027, Android starts to ask for one more step.** Google is making Android check who has made an app, and this one isn't
+registered with Google. Once the check reaches your device, you allow apps from unverified developers there, **once for each
+device**, and then tap **Install anyway**. Updates need it too. It takes a day, because Android makes you wait. The setup guide of
+LazyDroidHost says
+[how it works](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/GETTING-STARTED.md#apps-from-unverified-developers).
 
 ## Update
 

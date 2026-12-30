@@ -176,6 +176,43 @@ class PhoneClientTest {
         )
     }
 
+    @Test fun webAppSettingsBackupAndLogs() = runBlocking {
+        answer(
+            """{"runners":[{"number":1,"version":2,"sites":["a"]}],"domain":{"state":"connected","routes":[{"address":"https://a.example.com","service":"http://localhost:8090","site":"a"}]},
+            "sites":[{"id":"a","program":{"state":"needs-runner","runner":null,"canChooseRunner":true},"appSettings":{"version":"v2","waiting":true,"settings":[
+            {"name":"PASSWORD","label":"Password","help":null,"type":"text","choices":[],"required":true,"secret":true,"generated":false,"default":null,"filled":true,"value":null}]}}]}""",
+        )
+        val status = client().status()
+        assertEquals(listOf("a"), status.runners.single().sites)
+        assertEquals("a", status.domain.routes.single().site)
+        status.sites.single().run {
+            assertTrue(program!!.canChooseRunner)
+            assertTrue(appSettings!!.waiting)
+            assertTrue(appSettings.settings.single().run { secret && filled && value == null })
+        }
+        server.takeRequest()
+        val file = """{"app":"LazyDroidHost","format":1,"sites":[],"later":1}"""
+        answer(file)
+        assertEquals(file, client().backup())
+        answer("{}")
+        answer("[]")
+        repeat(3) { server.enqueue(MockResponse().setResponseCode(204)) }
+        client().run {
+            fillIn("a", mapOf("SMTP_PORT" to "25", "PASSWORD" to ""))
+            restore(buildJsonObject { put("app", "LazyDroidHost") })
+            clearLog(null)
+            clearLog("a")
+            clearLog("a", printed = true)
+        }
+        assertEquals(
+            listOf(
+                "GET /api/v1/backup", """PATCH /api/v1/sites/a/app-settings {"SMTP_PORT":"25","PASSWORD":""}""", """PUT /api/v1/backup {"app":"LazyDroidHost"}""",
+                "DELETE /api/v1/log", "DELETE /api/v1/sites/a/log", "DELETE /api/v1/sites/a/output",
+            ),
+            List(6) { server.takeRequest().let { "${it.method} ${it.path} ${it.body.readUtf8()}".trim() } },
+        )
+    }
+
     @Test fun plainHttpAtAPortForHttps() {
         repeat(2) { server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)) }
         val e = assertThrows(PhoneException::class.java) { runBlocking { client().status() } }

@@ -15,6 +15,7 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Call
@@ -107,6 +108,16 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
     /** Removes it with all its versions. */
     suspend fun remove(site: String) = act("DELETE", "sites", site)
 
+    /** Fills in what a web app wants to know, by the names of its settings. An empty text goes back to the default. */
+    suspend fun fillIn(site: String, values: Map<String, String>) =
+        act("PATCH", "sites", site, "app-settings", fields = JsonObject(values.mapValues { JsonPrimitive(it.value) }))
+
+    /** The websites and settings of the phone, as a file. */
+    suspend fun backup(): String = ask(url("backup").build(), "GET", null) { it }
+
+    /** Replaces all websites and settings by those of a backup. */
+    suspend fun restore(backup: JsonObject) = act("PUT", "backup", fields = backup)
+
     suspend fun changeSettings(fields: JsonObject) = act("PATCH", "settings", fields = fields)
 
     /** Looks for a new version of LazyDroidHost. */
@@ -123,6 +134,10 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
         return send(LogPage.serializer(), url.build())
     }
 
+    /** Deletes the log of one website, or that of LazyDroidHost. Or what the program of a web app has [printed]. */
+    suspend fun clearLog(site: String?, printed: Boolean = false) =
+        if (site == null) act("DELETE", "log") else act("DELETE", "sites", site, if (printed) "output" else "log")
+
     private fun url(vararg path: String): HttpUrl.Builder =
         phone.address.toHttpUrl().newBuilder().addPathSegments("api/v1").apply { path.forEach(::addPathSegment) }
 
@@ -137,7 +152,7 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
         val changes = method != "GET"
         val request = try {
             Request.Builder().url(url)
-                .method(method, (fields?.toString() ?: "").toRequestBody(JSON).takeIf { method == "POST" || method == "PATCH" })
+                .method(method, (fields?.toString() ?: "").toRequestBody(JSON).takeIf { method == "POST" || method == "PATCH" || method == "PUT" })
                 .header("Authorization", "Bearer ${phone.key}")
                 .header("User-Agent", "ldh-companion/${BuildConfig.VERSION_NAME}")
                 .apply {

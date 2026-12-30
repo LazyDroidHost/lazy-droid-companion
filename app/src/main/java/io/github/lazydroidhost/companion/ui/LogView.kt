@@ -14,10 +14,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,8 +33,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.lazydroidhost.companion.api.LogEntry
 import io.github.lazydroidhost.companion.api.LogPage
 import io.github.lazydroidhost.companion.api.LogQuery
-import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
+import io.github.lazydroidhost.companion.api.Site
 import io.github.lazydroidhost.design.Muted
 import io.github.lazydroidhost.design.Wrong
 import io.github.lazydroidhost.design.many
@@ -49,18 +51,22 @@ private enum class Filter(val title: String, val errors: Boolean, val bots: Bool
 
 /** The log of one website, or that of LazyDroidHost if [site] is null, from the newest entry to the oldest. It goes back [days]. */
 @Composable
-internal fun LogView(client: PhoneClient, site: String?, days: Int?, scroll: ScrollState, program: Boolean = false) {
+internal fun LogView(remote: Remote, site: Site?, days: Int?, scroll: ScrollState, program: Boolean = false) {
+    val client = remote.client
+    val id = site?.id
     if (site != null && days == 0) return Muted("Logs of the websites are off. Switch them on in the settings of LazyDroidHost.")
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
-    var page by remember(client, site, filter) { mutableStateOf<LogPage?>(null) }
-    var problem by remember(client, site, filter) { mutableStateOf<String?>(null) }
+    // Counts how often somebody deleted it: then everything is read again.
+    var round by remember { mutableIntStateOf(0) }
+    var page by remember(client, id, filter, round) { mutableStateOf<LogPage?>(null) }
+    var problem by remember(client, id, filter, round) { mutableStateOf<String?>(null) }
 
     suspend fun read(before: Long? = null, after: Long? = null) =
-        client.log(LogQuery(site, filter == Filter.PRINTED, filter.errors, filter.bots, before, after))
+        client.log(LogQuery(id, filter == Filter.PRINTED, filter.errors, filter.bots, before, after))
 
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, client, site, filter) {
+    LaunchedEffect(owner, client, id, filter, round) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val shown = page
@@ -128,6 +134,19 @@ internal fun LogView(client: PhoneClient, site: String?, days: Int?, scroll: Scr
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Show older") }
+    }
+    if (shown.entries.isNotEmpty()) {
+        val printed = filter == Filter.PRINTED
+        val what = when {
+            printed -> "what the program of ${site?.name} has printed"
+            site == null -> "the log of LazyDroidHost"
+            else -> "the log of ${site.name}"
+        }
+        TextButton(enabled = !remote.busy, onClick = {
+            remote.ask("Delete $what on ${remote.phone.title}?", "All of it, not only what is shown here. New entries still go into it.", "Delete") {
+                remote.change({ clearLog(id, printed) }) { round++ }
+            }
+        }) { Text("Delete $what", color = if (remote.busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
     }
     if (days != null) Muted("Kept for ${many(days.toLong(), "day")}. Times are in the time zone of this device.")
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +37,8 @@ import io.github.lazydroidhost.design.bytes
 import io.github.lazydroidhost.design.many
 import io.github.lazydroidhost.design.palette
 import io.github.lazydroidhost.design.symbolSize
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** The website [id] of the phone in use: how it is, its numbers, its log, and its settings. With [numbersFirst], it opens on the numbers. */
 @Composable
@@ -57,9 +60,9 @@ internal fun SiteScreen(remote: Remote, id: String, numbersFirst: Boolean, edit:
         WithStatus(remote, edit) { status ->
             when {
                 site == null -> Muted("This website is no longer on ${remote.phone.title}.")
-                tab == 0 -> Overview(site, status, remote)
+                tab == 0 -> Overview(site, status, remote) { tab = 3 }
                 tab == 1 -> StatisticsOf(remote, status, site) { }
-                tab == 2 -> LogView(remote.client, site.id, status.settings.siteLogDays, scroll, program = site.program != null)
+                tab == 2 -> LogView(remote, site, status.settings.siteLogDays, scroll, program = site.program != null)
                 else -> SiteSettings(site, status, remote, removed = back)
             }
         }
@@ -67,7 +70,7 @@ internal fun SiteScreen(remote: Remote, id: String, numbersFirst: Boolean, edit:
 }
 
 @Composable
-private fun Overview(site: Site, status: Status, remote: Remote) {
+private fun Overview(site: Site, status: Status, remote: Remote, openSettings: () -> Unit) {
     val free = !remote.busy && site.activity == "idle"
     Section("Website", Symbol.WEBSITE) {
         if (site.repo == null) Muted("Nothing is installed yet. Visitors see a welcome page.") else SelectionContainer { Text(site.repo) }
@@ -120,6 +123,12 @@ private fun Overview(site: Site, status: Status, remote: Remote) {
                     else -> program.state
                 },
             )
+            if (program.state == "needs-runner") ChooseRunner(site, status, remote)
+            val asked = site.appSettings
+            if (asked != null && (asked.waiting || program.state == "needs-settings")) {
+                if (asked.waiting) Muted("${asked.version} waits for them, and only then goes live.")
+                Button(onClick = openSettings) { Text("Fill in settings") }
+            }
             if (program.runner != null && program.state != "needs-runner") Muted("In Runner ${program.runner}")
             // A phone that doesn't know about unsigned releases only installs signed ones.
             if (site.allowUnsigned != null && program.signer == null) Muted("This version isn't signed, so nobody can tell if it comes from its makers.")
@@ -141,5 +150,29 @@ private fun Overview(site: Site, status: Status, remote: Remote) {
                 }
             }) { Text("Go live") }
         }
+    }
+}
+
+/** Installing one needs somebody at the phone, because Android asks there. From here, a web app can only share one that is there. */
+@Composable
+private fun ChooseRunner(site: Site, status: Status, remote: Remote) {
+    val phone = remote.phone.title
+    val number = site.program?.runner
+    Muted("A Runner is a small app on the phone that keeps web apps away from the rest of the phone, and from each other.")
+    Text(
+        if (number != null) "Best is one of its own: open this web app in LazyDroidHost on $phone, and tap Install Runner $number."
+        else "All Runners on $phone are taken.",
+    )
+    val taken = status.runners.filter { it.sites.isNotEmpty() }
+    if (site.program?.canChooseRunner != true || taken.isEmpty()) return
+    Text("Or share one", style = MaterialTheme.typography.titleMedium)
+    Muted("Web apps in the same Runner can read and change each other's data. Only do that with web apps you trust. You can't change it later.")
+    for (one in taken) {
+        val others = one.sites.map { id -> status.sites.firstOrNull { it.id == id }?.name ?: id }.joinToString()
+        OutlinedButton(enabled = !remote.busy, onClick = {
+            remote.ask(
+                "Run ${site.name} in Runner ${one.number} on $phone?", "It shares the Runner with $others. They can read and change each other's data, and you can't change it later.", "Share",
+            ) { remote.change { change(site.id, buildJsonObject { put("runner", one.number) }) } }
+        }) { Text("Runner ${one.number}, with $others") }
     }
 }

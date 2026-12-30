@@ -1,0 +1,56 @@
+package io.github.lazydroidhost.companion.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+
+/**
+ * A backup that a phone made, as far as this app has to understand it: enough to say what a restore would do. The phone checks
+ * the rest, and has its own words for what is wrong.
+ */
+class BackupFile private constructor(private val all: JsonObject, val sites: List<Site>) {
+    @Serializable
+    data class Site(val id: String = "", val port: Int = 0, val repo: Repo? = null) {
+        val title get() = "${repo?.name ?: "New website"} (port $port)"
+    }
+
+    @Serializable
+    data class Repo(val owner: String = "", val name: String = "") {
+        override fun toString() = "$owner/$name"
+    }
+
+    @Serializable
+    private data class Head(val app: String = "", val sites: List<Site>? = null)
+
+    /** Whether the website with this [id] would still show what is in [repo]. */
+    fun keeps(id: String, repo: String) = sites.any { it.id == id && "${it.repo}".equals(repo, ignoreCase = true) }
+
+    /** What is sent. The own domain stays as [ownDomain] says, because it's only switched on the phone itself. */
+    fun content(ownDomain: Boolean) = JsonObject(all + ("ownDomain" to JsonPrimitive(ownDomain)))
+
+    companion object {
+        /** A phone doesn't take more. */
+        const val MAX_BYTES = 1024 * 1024
+        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+        /** Null if [text] isn't a backup of LazyDroidHost. */
+        fun read(text: String): BackupFile? = try {
+            val all = json.parseToJsonElement(text) as? JsonObject
+            val head = all?.let { json.decodeFromJsonElement<Head>(it) }
+            if (head?.app == "LazyDroidHost" && head.sites != null) BackupFile(all, head.sites) else null
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+        /** A name for the file of the phone called [phone]. Its name can have characters that a file can't. */
+        fun name(phone: String, day: String): String {
+            val plain = phone.map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").replace(Regex("-+"), "-").trim('-').take(40)
+            return listOf("lazydroidhost-backup", plain, day).filter { it.isNotEmpty() }.joinToString("-") + ".json"
+        }
+    }
+}

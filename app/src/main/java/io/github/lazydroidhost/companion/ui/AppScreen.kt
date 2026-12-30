@@ -93,7 +93,7 @@ fun AppScreen(app: CompanionApp) {
                     }
                     tab == Tab.LOG -> {
                         val scroll = rememberScrollState()
-                        Page({ header("Log", Pose.LOG) }, scroll) { LogView(remote.client, site = null, days = remote.status?.settings?.appLogDays, scroll) }
+                        Page({ header("Log", Pose.LOG) }, scroll) { LogView(remote, site = null, days = remote.status?.settings?.appLogDays, scroll) }
                     }
                     tab == Tab.SETTINGS -> Page({ header("Settings", Pose.SETTINGS) }, columns = true) {
                         OwnSettings(app)

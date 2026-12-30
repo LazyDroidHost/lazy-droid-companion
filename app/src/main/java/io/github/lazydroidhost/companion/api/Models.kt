@@ -18,6 +18,8 @@ data class Status(
     val sites: List<Site> = emptyList(),
     /** Those on the phone, for HTTPS. They are only added there. */
     val certificates: List<Certificate> = emptyList(),
+    /** The small apps in which web apps run. They are only installed on the phone. */
+    val runners: List<Runner> = emptyList(),
     val problems: List<Problem> = emptyList(),
     val usage: Usage? = null,
 )
@@ -49,7 +51,15 @@ data class Hardware(
 
 /** [state] is off, connecting, connected or problem. */
 @Serializable
-data class Domain(val state: String = "", val problem: String? = null)
+data class Domain(val state: String = "", val problem: String? = null, val routes: List<Route> = emptyList())
+
+/** An address of the own domain. [site] is the ID of the website it leads to, or null if it leads elsewhere, for example to the admin page. */
+@Serializable
+data class Route(val address: String = "", val service: String = "", val site: String? = null)
+
+/** [sites] are the IDs of the web apps in it. */
+@Serializable
+data class Runner(val number: Int = 0, val sites: List<String> = emptyList())
 
 @Serializable
 data class Settings(
@@ -139,6 +149,30 @@ data class Site(
     val diskBytes: Long? = null,
     /** Null if it's a website without a program. */
     val program: Program? = null,
+    /** Null if it's no web app, or if it doesn't want to know anything. */
+    val appSettings: AppSettings? = null,
+)
+
+/** What a web app wants to know from the user. [version] is the one that asks. With [waiting], it only goes live once it knows enough. */
+@Serializable
+data class AppSettings(val version: String = "", val waiting: Boolean = false, val settings: List<AppSetting> = emptyList())
+
+@Serializable
+data class AppSetting(
+    val name: String = "",
+    val label: String = "",
+    val help: String? = null,
+    /** text, number, switch or choice */
+    val type: String = "text",
+    val choices: List<String> = emptyList(),
+    val required: Boolean = false,
+    val secret: Boolean = false,
+    /** The phone makes it up, unless somebody fills it in. */
+    val generated: Boolean = false,
+    /** Whether there is a value that isn't the default. */
+    val filled: Boolean = false,
+    /** What the web app gets now. Always null if it's [secret]. */
+    val value: String? = null,
 )
 
 @Serializable
@@ -157,7 +191,10 @@ data class Recent(val requests: Long = 0, val visitors: Long = 0, val bytes: Lon
 @Serializable
 data class Program(
     val state: String = "",
+    /** The one it runs in, or the one it needs. Null if all are taken. */
     val runner: Int? = null,
+    /** Whether it can still share one that is there. After that, its data is in there. */
+    val canChooseRunner: Boolean = false,
     val trial: Boolean = false,
     /** The key that signed it. Null if nobody did, or if the phone is too old to say: then [Site.allowUnsigned] is null too. */
     val signer: String? = null,

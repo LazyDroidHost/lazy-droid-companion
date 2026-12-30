@@ -239,6 +239,9 @@ When the owning doc lies inside a nested root, make the update there — but say
 - All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
 - On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
 - Certificates are only added on the phone, never through this app: their keys would travel.
+- **Everything about Cloudflare on the phone is view only here:** the switch for the own domain and the tunnel token are only in LazyDroidHost (decision of the owner). A restored backup keeps the switch as it is, too. The Access service token in the form for a phone is something else: this app needs it to get through to the phone.
+- The pictures in `images/` are for `README.md`: `<name>-light.webp` and `<name>-dark.webp`. Take them with released apps on an emulator, only with invented data.
+- What a web app was told can be secret. The phone never sends those values back, and what the user types stays in `remember` until it's saved.
 - A setting that an older LazyDroidHost doesn't send is null in `api/Models.kt`, not false. Then the app doesn't show it.
 
 ### Work Guidance
@@ -271,7 +274,9 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 - **Statistics** — what visitors did and what the phone needs, for all websites or one. Start: `ui/StatisticsScreen.kt`. Files: `api/Models.kt`, `design/`.
 - **Look** — auto, dark or light, chosen under Settings. Start: `ui/SettingsScreen.kt`. Files: `ui/MainActivity.kt`, `design/`, `app/src/main/res/values-night/`.
 - **Updates of this app** — looks for new versions, also while the app is closed, and installs them. Start: `update/AppUpdater.kt`. Files: `update/`, `CompanionApp.kt`, `ui/UpdateCards.kt`, `app/src/main/AndroidManifest.xml`, `app/src/test/java/io/github/lazydroidhost/companion/update/`.
-- **Logs** — what happened to the app and each website, also live. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
+- **Settings of web apps** — the form for what a web app wants to know. Start: `ui/AppSettingsCard.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `api/Models.kt`.
+- **Backup** — saves a phone's settings to a file, and says what a restore would do before it does it. Start: `ui/BackupCard.kt`. Files: `data/BackupFile.kt`, `app/src/test/java/io/github/lazydroidhost/companion/BackupFileTest.kt`.
+- **Logs** — what happened to the app and each website, also live, and deleting them. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
 - **Screens** — the menu, the header with the phone switcher, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
 - **Checks and signed releases** — tests, lint and a debug APK for each pull request; a signed APK for each tag. Start: `.github/workflows/release.yml`. Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
 

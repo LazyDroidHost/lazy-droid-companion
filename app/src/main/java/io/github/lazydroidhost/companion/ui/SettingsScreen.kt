@@ -1,7 +1,9 @@
 package io.github.lazydroidhost.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -14,9 +16,11 @@ import io.github.lazydroidhost.design.Muted
 import io.github.lazydroidhost.design.Section
 import io.github.lazydroidhost.design.SwitchRow
 import io.github.lazydroidhost.design.Symbol
+import io.github.lazydroidhost.design.SymbolRow
 import io.github.lazydroidhost.design.Working
 import io.github.lazydroidhost.design.Wrong
 import io.github.lazydroidhost.design.many
+import io.github.lazydroidhost.design.palette
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -24,7 +28,6 @@ import kotlinx.serialization.json.put
 @Composable
 internal fun SettingsScreen(status: Status, remote: Remote) {
     val settings = status.settings
-    val phone = remote.phone.title
     val free = !remote.busy
     fun set(name: String, on: Boolean) = remote.change { changeSettings(buildJsonObject { put(name, on) }) }
 
@@ -35,24 +38,37 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
         }
         SwitchRow("Statistics", "Counts visits and what LazyDroidHost needs, without storing who visited.", settings.statistics, Symbol.STATISTICS, free) { on -> set("statistics", on) }
     }
-    Section("Domain", Symbol.CLOUD) {
-        SwitchRow(
-            "Your own domain", if (settings.hasTunnelToken) "Puts the websites on the internet through your Cloudflare Tunnel." else "It needs a token, which you can enter on the phone, on its admin page, or with ldh.",
-            settings.ownDomain, Symbol.WEBSITE, free && (settings.hasTunnelToken || settings.ownDomain),
-        ) { on ->
-            if (on) set("ownDomain", true)
-            else remote.ask("Switch off your own domain on $phone?", "Nobody can reach its websites through your domain any more.", "Switch off") { set("ownDomain", false) }
-        }
-        if (settings.ownDomain) Muted("Now: ${status.domain.state}")
-        status.domain.problem?.let { Wrong(it) }
-    }
+    DomainCard(status, remote)
     if (settings.appLogDays != null && settings.siteLogDays != null) Section("Logs", Symbol.LOG) {
         Text("Keep the log of LazyDroidHost for", style = MaterialTheme.typography.titleMedium)
         Days(settings.appLogDays, listOf(7, 30, 90), free) { remote.change { changeSettings(buildJsonObject { put("appLogDays", it) }) } }
         Text("Keep the logs of the websites for", style = MaterialTheme.typography.titleMedium)
         Days(settings.siteLogDays, listOf(0, 1, 7, 30, 90), free) { remote.change { changeSettings(buildJsonObject { put("siteLogDays", it) }) } }
     }
+    BackupCard(status, remote)
     Muted("More is on the phone itself, on its admin page, and in ldh.")
+}
+
+/** Only shows how it is. A mistake here would cut off this app too, so the switch and the token are on the phone itself. */
+@Composable
+private fun DomainCard(status: Status, remote: Remote) {
+    val domain = status.domain
+    Section("Your own domain", Symbol.CLOUD) {
+        when {
+            !status.settings.ownDomain -> SymbolRow(Symbol.WEBSITE, "Off", if (status.settings.hasTunnelToken) "The token of your Cloudflare Tunnel is on the phone." else "It needs the token of a Cloudflare Tunnel.", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            domain.problem != null -> Wrong(domain.problem)
+            domain.state == "connected" -> SymbolRow(Symbol.GOOD, "Connected", "Through your Cloudflare Tunnel", tint = palette.good)
+            else -> SymbolRow(Symbol.TIME, domain.state.replaceFirstChar(Char::uppercase), "Through your Cloudflare Tunnel")
+        }
+        for (route in domain.routes) {
+            val site = status.sites.indexOfFirst { it.id == route.site }
+            Column {
+                SelectionContainer { Text(route.address) }
+                Muted("Leads to ${if (site >= 0) status.sites[site].name else route.service}")
+            }
+        }
+        Muted("You change this in LazyDroidHost on ${remote.phone.title}, under Connect.")
+    }
 }
 
 /** The version of LazyDroidHost, and what happens with new ones. */
