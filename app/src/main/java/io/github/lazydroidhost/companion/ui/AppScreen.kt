@@ -118,6 +118,7 @@ fun AppScreen(app: CompanionApp) {
                         SiteScreen(remote, id, numbersFirst, edit, close)
                     }
                     else -> Page({ PhoneHeader(remote) { Switcher(phones, phone, { id -> app.store.update { it.using(id) } }) { form = NEW } } }, columns = true) {
+                        UpdateCard(app)
                         WithStatus(remote, edit) { WebsitesScreen(it, remote, { id ->
                             openId = id
                             numbersFirst = false
