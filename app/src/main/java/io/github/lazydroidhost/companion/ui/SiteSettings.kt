@@ -63,6 +63,7 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
     val free = !remote.busy
     fun set(fields: JsonObjectBuilder.() -> Unit) = remote.change { change(site.id, buildJsonObject(fields)) }
 
+    site.appSettings?.let { AppSettingsCard(site, it, remote) }
     Section("Website", Symbol.WEBSITE) {
         Muted(PACKAGES)
         Entry("Repository", site.repo.orEmpty(), "owner/repo", KeyboardType.Uri, "Install", free) { repo ->

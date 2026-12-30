@@ -17,14 +17,17 @@ tablet.** See how they are and what they serve, and add, update or change websit
   releases, go back to an older version, and change the settings of each. That includes HTTPS on the local network, with the
   certificates that are on the phone.
 - **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
-- **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, or leave out bots.
+- **Web apps.** Fill in the settings that a web app asks for, and let it share a Runner that is already on the phone.
+- **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, leave out bots, or delete a log.
+- **Backup.** Save the websites and settings of a phone to a file, and restore them, also on another phone.
 - **Settings of LazyDroidHost**, and its updates.
 - **Updates of this app**, by itself if you like.
 - **Dark or light**, or whatever your device uses.
 
 Before something is removed or replaced, the app asks, and says on which phone.
 
-Not yet: the settings of web apps, the token for your own domain, adding certificates, and backups.
+**Only on the phone itself,** on purpose: your own domain and the token of its Cloudflare Tunnel, certificates, and installing
+Runners. This app shows how they are.
 
 ## Install
 

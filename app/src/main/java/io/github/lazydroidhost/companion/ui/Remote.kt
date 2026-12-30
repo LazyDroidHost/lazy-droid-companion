@@ -3,6 +3,8 @@ package io.github.lazydroidhost.companion.ui
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -161,7 +163,8 @@ internal fun Dialogs(remote: Remote) {
         AlertDialog(
             onDismissRequest = { remote.question = null },
             title = { Text(question.title) },
-            text = { Text(question.text) },
+            // What a restore does can be a long list.
+            text = { Text(question.text, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = {
                     remote.question = null
