@@ -240,6 +240,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 - On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
 - Certificates are only added on the phone, never through this app: their keys would travel.
 - **Everything about Cloudflare on the phone is view only here:** the switch for the own domain and the tunnel token are only in LazyDroidHost (decision of the owner). A restored backup keeps the switch as it is, too. The Access service token in the form for a phone is something else: this app needs it to get through to the phone.
+- The pictures in `images/` are for `README.md`: `<name>-light.webp` and `<name>-dark.webp`. Take them with released apps on an emulator, only with invented data.
 - What a web app was told can be secret. The phone never sends those values back, and what the user types stays in `remember` until it's saved.
 - A setting that an older LazyDroidHost doesn't send is null in `api/Models.kt`, not false. Then the app doesn't show it.
 

@@ -3,6 +3,12 @@
 **Manage your [LazyDroidHost](https://github.com/LazyDroidHost/lazy-droid-host) phones from another Android phone or
 tablet.** See how they are and what they serve, and add, update or change websites, for as many phones as you like.
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/list-dark.webp"><img src="images/list-light.webp" alt="The Websites screen: how the phone is, and its four websites with their visitors." width="210" height="463" loading="lazy"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/site-dark.webp"><img src="images/site-light.webp" alt="One website: version, visitors, storage and addresses." width="210" height="463" loading="lazy"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/trust-dark.webp"><img src="images/trust-light.webp" alt="The app shows the fingerprint of a certificate, and asks whether this is your phone." width="210" height="463" loading="lazy"></picture>
+</p>
+
 > **A release candidate for 1.0.** What the app can't do so far is on the
 > [admin page](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/ADMIN.md) of the phone and in
 > [`ldh`](https://github.com/LazyDroidHost/ldh-cli).
@@ -36,6 +42,12 @@ You need Android 9 or newer.
 1. On the device from which you want to manage your phones, open the
    [Releases page](https://github.com/LazyDroidHost/ldh-companion/releases), and download the newest `.apk` file.
 2. Open the file. Android asks you once to allow your browser to install apps.
+
+**During 2027, Android starts to ask for one more step.** Google is making Android check who has made an app, and this one isn't
+registered with Google. Once the check reaches your device, you allow apps from unverified developers there, **once for each
+device**, and then tap **Install anyway**. Updates need it too. It takes a day, because Android makes you wait. The setup guide of
+LazyDroidHost says
+[how it works](https://github.com/LazyDroidHost/lazy-droid-host/blob/main/docs/GETTING-STARTED.md#apps-from-unverified-developers).
 
 ## Update
 
