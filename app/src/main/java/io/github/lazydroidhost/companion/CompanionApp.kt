@@ -3,8 +3,11 @@ package io.github.lazydroidhost.companion
 import android.app.Activity
 import android.app.Application
 import android.app.NotificationManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import io.github.lazydroidhost.companion.api.PhoneClient
+import io.github.lazydroidhost.companion.data.NetworkGate
 import io.github.lazydroidhost.companion.data.PhoneStore
 import io.github.lazydroidhost.companion.update.ApkInstaller
 import io.github.lazydroidhost.companion.update.AppUpdateStep
@@ -18,12 +21,22 @@ import io.github.lazydroidhost.design.LookStore
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Holds what lasts as long as the app. */
 class CompanionApp : Application() {
     val store by lazy { PhoneStore(this) }
     val look by lazy { LookStore(this) }
     val http by lazy { PhoneClient.http() }
+
+    /** The networks on which the user lets the app talk to phones with plain http. */
+    val openNetworks = NetworkGate()
+    private val _network = MutableStateFlow<Long?>(null)
+
+    /** The handle of the network that this device uses now, or null without one. Each time it joins a Wi-Fi network, there is a new one. */
+    val network: StateFlow<Long?> = _network.asStateFlow()
 
     /** For changes on a phone. They go on when the user has moved to another screen. */
     val scope = MainScope()
@@ -47,6 +60,7 @@ class CompanionApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        watchNetwork()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 visible = true
@@ -62,6 +76,20 @@ class CompanionApp : Application() {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
         planUpdates()
+    }
+
+    private fun watchNetwork() {
+        runCatching {
+            val connectivity = getSystemService(ConnectivityManager::class.java)
+            _network.value = connectivity.activeNetwork?.networkHandle
+            connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { _network.value = network.networkHandle }
+
+                override fun onLost(network: Network) {
+                    if (_network.value == network.networkHandle) _network.value = connectivity.activeNetwork?.networkHandle
+                }
+            })
+        }.onFailure { _network.value = null } // Without news about changes, an old network would count as the one now.
     }
 
     fun chooseUpdates(mode: UpdateMode) {

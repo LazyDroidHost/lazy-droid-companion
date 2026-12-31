@@ -84,6 +84,8 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
         }
         if (problem != null) return
         busy = true
+        // The yes is for the network that the user sees now, even if this device joins another one before the phone answers.
+        val network = app.network.value
         scope.launch {
             try {
                 // Before anything else, so that the key only goes to a phone that the user has recognized.
@@ -95,6 +97,7 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
                 val whole = phone.copy(certificate = shown?.takeIf { !it.known }?.fingerprint)
                 PhoneClient(app.http, whole).status()
                 app.store.update { it.with(whole) }
+                app.openNetworks.approve(whole, network)
                 done(saved == null)
             } catch (e: PhoneException) {
                 problem = e.message
@@ -153,7 +156,7 @@ private fun CertificateQuestion(shown: Shown, changed: Boolean, cancel: () -> Un
     dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
 )
 
-private const val WHERE_HTTPS_IS = "Connect > Admin page > HTTPS"
+internal const val WHERE_HTTPS_IS = "Connect > Admin page > HTTPS"
 
 @Composable
 private fun Field(label: String, value: String, example: String, keyboard: KeyboardOptions, change: (String) -> Unit) = OutlinedTextField(

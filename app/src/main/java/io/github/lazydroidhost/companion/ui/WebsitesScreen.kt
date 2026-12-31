@@ -51,7 +51,7 @@ internal fun WebsitesScreen(status: Status, remote: Remote, open: (String) -> Un
         PhoneCard(status, remote.problem != null)
         if (status.sites.isEmpty()) Muted("No websites yet on ${remote.phone.title}.")
     }
-    val curves = rememberAnswer(remote, status.sites.map { it.id }, every = CURVES_MS) {
+    val curves = rememberAnswer(remote, status.sites.map { it.id }, every = CURVES_MS, enabled = !remote.paused) {
         if (!status.settings.statistics) emptyMap()
         else status.sites.filter { it.repo != null }.associate { site -> site.id to remote.client.statistics(site.id, Range.DAY.id).series.map { it.visitors } }
     }

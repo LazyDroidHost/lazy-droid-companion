@@ -80,6 +80,8 @@ Under **Settings** > **This app**, you can choose:
   addresses of your phones. No accounts, no tracking.
 - With an address that starts with `http://`, the key isn't encrypted on its way. Use that only on a network you trust, or
   turn on HTTPS for the admin page in LazyDroidHost. Then edit the phone here, because its address changes.
+- The app doesn't check your other phones with `http://` by itself, only the one in use. After the app starts, and each time your
+  device joins a network, it waits until you tap **Connect on this network** before it sends that phone's key without encryption.
 - If a phone suddenly has another certificate, the app sends it nothing and tells you. If somebody changed it on the phone,
   edit the phone here and compare the new one.
 

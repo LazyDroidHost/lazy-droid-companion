@@ -51,22 +51,22 @@ private enum class Filter(val title: String, val errors: Boolean, val bots: Bool
 
 /** The log of one website, or that of LazyDroidHost if [site] is null, from the newest entry to the oldest. It goes back [days]. */
 @Composable
-internal fun LogView(remote: Remote, site: Site?, days: Int?, scroll: ScrollState, program: Boolean = false) {
-    val client = remote.client
+internal fun LogView(remote: Remote, site: Site?, days: Int?, scroll: ScrollState, edit: () -> Unit, program: Boolean = false) {
+    if (remote.paused) return PausedCard(remote, edit)
     val id = site?.id
     if (site != null && days == 0) return Muted("Logs of the websites are off. Switch them on in the settings of LazyDroidHost.")
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     // Counts how often somebody deleted it: then everything is read again.
     var round by remember { mutableIntStateOf(0) }
-    var page by remember(client, id, filter, round) { mutableStateOf<LogPage?>(null) }
-    var problem by remember(client, id, filter, round) { mutableStateOf<String?>(null) }
+    var page by remember(remote, id, filter, round) { mutableStateOf<LogPage?>(null) }
+    var problem by remember(remote, id, filter, round) { mutableStateOf<String?>(null) }
 
     suspend fun read(before: Long? = null, after: Long? = null) =
-        client.log(LogQuery(id, filter == Filter.PRINTED, filter.errors, filter.bots, before, after))
+        remote.client.log(LogQuery(id, filter == Filter.PRINTED, filter.errors, filter.bots, before, after))
 
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, client, id, filter, round) {
+    LaunchedEffect(owner, remote, id, filter, round) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val shown = page

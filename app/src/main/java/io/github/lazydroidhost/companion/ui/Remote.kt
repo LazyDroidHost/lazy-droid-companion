@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -22,14 +23,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.api.Status
+import io.github.lazydroidhost.companion.data.Address
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.design.Muted
+import io.github.lazydroidhost.design.Panel
 import io.github.lazydroidhost.design.Section
+import io.github.lazydroidhost.design.StateMark
 import io.github.lazydroidhost.design.Symbol
 import io.github.lazydroidhost.design.palette
 import io.github.lazydroidhost.design.wholeWidth
@@ -40,9 +45,30 @@ import kotlinx.coroutines.launch
 /** Something to say yes or no to. [title] names the phone. */
 internal class Question(val title: String, val text: String, val yes: String, val change: () -> Unit)
 
-/** The phone in use, as the screens see it: its newest status, and the way to change something on it. */
+/**
+ * The phone in use, as the screens see it: its newest status, and the way to change something on it. [mayAsk] says whether the key may
+ * travel on the network this device is on right now, and [connectHere] is the user's yes to that.
+ */
 @Stable
-internal class Remote(val phone: Phone, val client: PhoneClient, private val scope: CoroutineScope) {
+internal class Remote(
+    val phone: Phone, private val phoneClient: PhoneClient, private val scope: CoroutineScope,
+    private val mayAsk: () -> Boolean, val connectHere: () -> Unit,
+) {
+    /** Others on the network could read the key on its way. */
+    val open: Boolean = Address.isOpen(phone.address)
+
+    /** Nothing is sent until the user says that it's fine on this network. */
+    var paused by mutableStateOf(false)
+
+    /** There is no network that the user could say yes to. */
+    var offline by mutableStateOf(false)
+
+    /**
+     * Get it anew for each request, and don't keep it: the screen only hears about another network a moment later, and by then the key
+     * would be on its way.
+     */
+    val client: PhoneClient get() = if (mayAsk()) phoneClient else throw PhoneException(NOT_HERE)
+
     /** The last one the phone sent. */
     var status by mutableStateOf<Status?>(null)
         private set
@@ -56,7 +82,7 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
         private set
 
     /** Nothing goes on there as far as this app can tell: it shows in grey. */
-    val asleep get() = problem != null || status?.awake == false
+    val asleep get() = paused || problem != null || status?.awake == false
 
     /** How old [status] is, in milliseconds. */
     var age by mutableLongStateOf(0L)
@@ -83,6 +109,7 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
     }
 
     private suspend fun look() {
+        if (!mayAsk()) return
         val before = changes
         try {
             val answer = client.status()
@@ -102,6 +129,10 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
     /** Does [what], and then [done] if it worked. Goes on if the user leaves the screen. */
     fun <T> change(what: suspend PhoneClient.() -> T, done: (T) -> Unit = {}) {
         if (busy) return
+        if (paused || !mayAsk()) {
+            refusal = NOT_HERE
+            return
+        }
         busy = true
         scope.launch {
             try {
@@ -127,25 +158,39 @@ internal class Remote(val phone: Phone, val client: PhoneClient, private val sco
     private companion object {
         const val REFRESH_MS = 5_000L
         const val BUSY_MS = 1_000L
+        const val NOT_HERE = "Connect on this network first."
     }
 }
 
-/** Follows [phone] while the app is on the screen. */
+/** Follows [phone] while the app is on the screen. With plain http, only on a network that the user said yes to. */
 @Composable
 internal fun rememberRemote(app: CompanionApp, phone: Phone): Remote {
-    val remote = remember(phone) { Remote(phone, PhoneClient(app.http, phone), app.scope) }
+    val remote = remember(phone) {
+        Remote(
+            phone, PhoneClient(app.http, phone), app.scope,
+            mayAsk = { app.openNetworks.allowed(phone, app.network.value) },
+            connectHere = { app.openNetworks.approve(phone, app.network.value) },
+        )
+    }
+    val network by app.network.collectAsStateWithLifecycle()
+    val approvals by app.openNetworks.approvals.collectAsStateWithLifecycle()
+    val allowed = remember(phone, network, approvals) { app.openNetworks.allowed(phone, network) }
+    remote.paused = !allowed
+    remote.offline = remote.open && network == null
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, remote) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { remote.follow() } }
+    LaunchedEffect(owner, remote, allowed) {
+        if (allowed) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { remote.follow() }
+    }
     return remote
 }
 
-/** Asks again and again while the app is on the screen, and keeps the last answer. [key] is what the answer belongs to. */
+/** Asks again and again while the app is on the screen, and keeps the last answer. [key] is what the answer belongs to. Asks nothing unless [enabled]. */
 @Composable
-internal fun <T : Any> rememberAnswer(vararg key: Any?, every: Long, ask: suspend () -> T): T? {
+internal fun <T : Any> rememberAnswer(vararg key: Any?, every: Long, enabled: Boolean = true, ask: suspend () -> T): T? {
     var answer by remember(*key) { mutableStateOf<T?>(null) }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, *key) {
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    LaunchedEffect(owner, enabled, *key) {
+        if (enabled) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 // Without an answer, the status says why.
                 try { answer = ask() } catch (_: PhoneException) { }
@@ -184,9 +229,32 @@ internal fun Dialogs(remote: Remote) {
     }
 }
 
-/** Shows [content] with the newest status. If the phone stopped answering, a card above it says so. */
+/** Instead of what the phone would say, while the app waits for a yes to this network. */
+@Composable
+internal fun PausedCard(remote: Remote, edit: () -> Unit) = Box(Modifier.wholeWidth()) {
+    Section("Connection isn't encrypted", Symbol.WARNING, tint = palette.warn) {
+        Text("The address of ${remote.phone.title} starts with http://. Others on the same network could read the key on its way. So the app sends nothing on a new network until you say so.")
+        Muted("Connect only on a network you trust. To encrypt the connection, turn on HTTPS in LazyDroidHost on that phone: $WHERE_HTTPS_IS.")
+        if (remote.offline) Muted("No network connection right now.")
+        Button(enabled = !remote.offline, onClick = remote.connectHere) { Text("Connect on this network") }
+        OutlinedButton(onClick = edit) { Text("Change address or key") }
+    }
+}
+
+/** Stays as long as the app talks to a phone with plain http. */
+@Composable
+internal fun OpenNotice(remote: Remote) {
+    if (remote.open && !remote.paused) Box(Modifier.wholeWidth()) {
+        Panel { StateMark("Not encrypted \u2014 key travels in plain text on this network", Symbol.WARNING, palette.warn) }
+    }
+}
+
+/** Shows [content] with the newest status. If the phone stopped answering, or the app waits for a yes to this network, a card says so. */
 @Composable
 internal fun WithStatus(remote: Remote, edit: () -> Unit, content: @Composable (Status) -> Unit) {
+    // Without the content, nothing in it can ask the phone either.
+    if (remote.paused) return PausedCard(remote, edit)
+    OpenNotice(remote)
     val status = remote.status
     val problem = remote.problem
     if (problem != null) Box(Modifier.wholeWidth()) {
