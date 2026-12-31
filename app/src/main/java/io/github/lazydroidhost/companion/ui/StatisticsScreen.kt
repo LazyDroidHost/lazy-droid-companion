@@ -46,7 +46,7 @@ internal fun StatisticsOf(remote: Remote, status: Status, site: Site?, open: (St
         Muted("Nothing new is counted on ${remote.phone.title}. The numbers from before are still there.")
         SymbolButton("Switch on", Symbol.START, enabled = !remote.busy) { remote.change { changeSettings(buildJsonObject { put("statistics", true) }) } }
     }
-    val answer = rememberAnswer(remote, site?.id, range, every = REFRESH_MS) { remote.client.statistics(site?.id, range.id) }
+    val answer = rememberAnswer(remote, site?.id, range, every = REFRESH_MS, enabled = !remote.paused) { remote.client.statistics(site?.id, range.id) }
     if (answer == null) {
         if (remote.problem == null) Working("Adding up\u2026", null) else Muted("The numbers are kept on the phone. They show up here once it answers.")
         return

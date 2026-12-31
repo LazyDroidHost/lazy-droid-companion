@@ -93,7 +93,10 @@ fun AppScreen(app: CompanionApp) {
                     }
                     tab == Tab.LOG -> {
                         val scroll = rememberScrollState()
-                        Page({ header("Log", Pose.LOG) }, scroll) { LogView(remote, site = null, days = remote.status?.settings?.appLogDays, scroll) }
+                        Page({ header("Log", Pose.LOG) }, scroll) {
+                            OpenNotice(remote)
+                            LogView(remote, site = null, days = remote.status?.settings?.appLogDays, scroll, edit)
+                        }
                     }
                     tab == Tab.SETTINGS -> Page({ header("Settings", Pose.SETTINGS) }, columns = true) {
                         OwnSettings(app)
@@ -138,6 +141,7 @@ private fun PhoneHeader(remote: Remote, switcher: @Composable () -> Unit) {
     Header(
         remote.phone.title,
         when {
+            remote.paused -> "Waiting for you to connect"
             remote.problem != null -> if (remote.silent) "Asleep, or out of reach" else "No connection"
             status == null -> "Asking\u2026"
             status.awake == false -> "Asleep. Start to serve $sites."
@@ -146,7 +150,7 @@ private fun PhoneHeader(remote: Remote, switcher: @Composable () -> Unit) {
         asleep = remote.asleep,
         buttons = {
             // An older LazyDroidHost doesn't say, and can't do it.
-            val awake = status?.awake?.takeIf { remote.problem == null }
+            val awake = status?.awake?.takeIf { !remote.paused && remote.problem == null }
             if (awake == true) HeaderButton("Stop", Symbol.STOP, enabled = !remote.busy) {
                 remote.ask("Put the websites on ${remote.phone.title} to sleep?", "Nobody can open them until somebody taps Start, here or on the phone.", "Stop") { remote.change { serve(false) } }
             } else if (awake == false) HeaderButton("Start", Symbol.START, main = true, enabled = !remote.busy) { remote.change { serve(true) } }

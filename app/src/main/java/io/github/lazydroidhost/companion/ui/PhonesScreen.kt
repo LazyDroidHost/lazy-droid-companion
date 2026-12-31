@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lazydroidhost.companion.CompanionApp
 import io.github.lazydroidhost.companion.api.PhoneClient
 import io.github.lazydroidhost.companion.api.PhoneException
 import io.github.lazydroidhost.companion.api.Status
+import io.github.lazydroidhost.companion.data.Address
 import io.github.lazydroidhost.companion.data.Phone
 import io.github.lazydroidhost.companion.data.Phones
 import io.github.lazydroidhost.design.Droid
@@ -53,7 +55,14 @@ import io.github.lazydroidhost.design.palette
 internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Unit, edit: (String) -> Unit, add: () -> Unit) {
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     val all = phones.all.sortedBy { it.title.lowercase() }
-    val states = all.associate { phone -> phone.id to key(phone) { rememberState(app, phone) } }
+    val network by app.network.collectAsStateWithLifecycle()
+    val approvals by app.openNetworks.approvals.collectAsStateWithLifecycle()
+    // With plain http, others on the network could read the key. So only the phone in use is asked, and only after a yes to this network.
+    val polled = remember(phones, network, approvals) {
+        phones.all.filter { !Address.isOpen(it.address) || (it.id == phones.inUseId && app.openNetworks.allowed(it, network)) }.map { it.id }.toSet()
+    }
+    // What a phone said before the app stopped asking it is too old to show.
+    val states = all.associate { phone -> phone.id to key(phone) { rememberState(app, phone, enabled = phone.id in polled) }?.takeIf { phone.id in polled } }
     val asked = states.values.count { it != null }
     val awake = states.values.count { it?.status != null && it.status.awake != false }
     Page(
@@ -61,11 +70,12 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
             Header(
                 if (phones.inUse == null) "Choose a phone" else "Phones",
                 when {
-                    all.isEmpty() || asked < all.size -> many(all.size.toLong(), "phone")
+                    polled.isEmpty() || asked < polled.size -> many(all.size.toLong(), "phone")
+                    polled.size < all.size -> "$awake of ${many(polled.size.toLong(), "checked phone")} ${if (awake == 1) "is" else "are"} awake"
                     all.size == 1 -> if (awake == 1) "It's awake" else "It's asleep, or out of reach"
                     else -> "$awake of ${all.size} ${if (awake == 1) "is" else "are"} awake"
                 },
-                Pose.LOG, asleep = asked == all.size && awake == 0,
+                Pose.LOG, asleep = polled.isNotEmpty() && asked == polled.size && awake == 0,
             )
         },
         columns = true,
@@ -85,8 +95,12 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
                         }
                         status?.phone?.batteryPercent?.let { StateMark("$it%", Symbol.BATTERY, MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
+                    if (Address.isOpen(phone.address)) StateMark("Not encrypted", Symbol.WARNING, palette.warn)
                     Muted(
                         (if (phone.id == phones.inUseId) "In use. " else "") + when {
+                            phone.id !in polled ->
+                                if (phone.id == phones.inUseId) "Waiting for you to connect on this network."
+                                else "Not checked automatically over plain HTTP. Tap Use to connect."
                             state == null -> "Asking\u2026"
                             state.stranger -> "It has a certificate that you haven't compared. Edit it here to do that."
                             status == null -> if (state.silent) "No answer." else "It answers, but doesn't let this app in."
@@ -116,6 +130,7 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
             TextButton(onClick = {
                 forgetting = null
                 app.store.update { it.without(phone.id) }
+                app.openNetworks.forget(phone.id)
             }) { Text("Forget") }
         },
         dismissButton = { TextButton(onClick = { forgetting = null }) { Text("Cancel") } },
@@ -126,9 +141,11 @@ internal fun PhonesScreen(app: CompanionApp, phones: Phones, use: (String) -> Un
 private class PhoneState(val status: Status?, val silent: Boolean = false, val stranger: Boolean = false)
 
 @Composable
-private fun rememberState(app: CompanionApp, phone: Phone): PhoneState? {
+private fun rememberState(app: CompanionApp, phone: Phone, enabled: Boolean): PhoneState? {
     val client = remember(phone) { PhoneClient(app.http, phone) }
-    return rememberAnswer(phone, every = 15_000) {
+    return rememberAnswer(phone, every = 15_000, enabled = enabled) {
+        // The screen only hears about another network a moment later.
+        if (!app.openNetworks.allowed(phone, app.network.value)) throw PhoneException("Connect on this network first.")
         try {
             PhoneState(client.status())
         } catch (e: PhoneException) {

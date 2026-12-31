@@ -237,7 +237,8 @@ When the owning doc lies inside a nested root, make the update there — but say
 - An update by itself never comes while somebody looks at the app, because it closes the app. Requests to GitHub have an HTTP client of their own, which never gets anything about a phone.
 - `update/` works like the one in `LazyDroidHost/lazy-droid-host`. A mistake found in one is most likely in both.
 - All changes go through `Remote.change` in `ui/Remote.kt`: one at a time, and they go on when the user leaves the screen.
-- On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way.
+- On the local network, HTTPS is up to the owner of the phone. So the app allows plain `http`, and says so when somebody connects that way, and for as long as the phone is saved or in use.
+- With plain `http` (`Address.isOpen`), others on the network could read the key. So a phone that isn't in use is never asked by itself. The one in use waits after a start of the app and on each new network, until the user says yes to that network, by connecting in the form or with **Connect on this network**. `data/NetworkGate.kt` decides, and keeps a yes only in memory. Requests to the phone in use take `Remote.client` anew each time, because it checks the network right before. HTTPS and this device itself don't wait.
 - Certificates and git servers are only added on the phone, never through this app: their keys and passwords would travel. This app shows them, with the public keys, and chooses them for a website.
 - **Everything about Cloudflare on the phone is view only here:** the switch for the own domain and the tunnel token are only in LazyDroidHost (decision of the owner). A restored backup keeps the switch as it is, too. The Access service token in the form for a phone is something else: this app needs it to get through to the phone.
 - The pictures in `images/` are for `README.md`: `<name>-light.webp` and `<name>-dark.webp`. Take them with released apps on an emulator, only with invented data.
@@ -250,7 +251,7 @@ When the owning doc lies inside a nested root, make the update there — but say
 - "This device" is the one the app runs on. "Phone" always means one that runs LazyDroidHost.
 - Text in the app is English, written directly in the Kotlin code. `strings.xml` only has what Android itself shows.
 - The look is that of LazyDroidHost, and comes from `design/`: colors for dark and light, symbols, the droid, headers, cards and charts. **`design/` is a copy, never edit it here.** Its home is `design/` in `LazyDroidHost/lazy-droid-host`: change it there, merge that, and then run its `scripts/copy-design.sh` with the folder of this repository. The checks compare the copy with the commit in `design-commit.txt`.
-- Grey means that nothing is happening there: the websites are asleep, or the phone doesn't answer. Pass `remote.asleep` on to what shows a state. Charts of the past keep their colors.
+- Grey means that nothing is happening there: the websites are asleep, the phone doesn't answer, or the app waits for a yes to this network. Pass `remote.asleep` on to what shows a state. Charts of the past keep their colors.
 - A website has its color by its place in the list, everywhere.
 - Text typed by the user that is secret lives in `remember`, not in `rememberSaveable`. The manifest keeps the screen through a rotation.
 
@@ -264,13 +265,13 @@ When the owning doc lies inside a nested root, make the update there — but say
 
 Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, unless they start with `app/` or `.github/`.
 
-- **Several phones** — saves them, their names, and which one is in use. Start: `data/Phones.kt`. Files: `data/PhoneStore.kt`, `data/SecretBox.kt`, `data/Address.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`.
+- **Several phones** — saves them, their names, and which one is in use. Start: `data/Phones.kt`. Files: `data/PhoneStore.kt`, `data/SecretBox.kt`, `data/Address.kt`, `data/NetworkGate.kt`, `ui/PhonesScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`.
 - **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`.
 - **Certificates of phones** — looks at a phone's certificate, asks the user to compare it, and then trusts exactly that one. Start: `api/Tls.kt`. Files: `api/PhoneClient.kt`, `ui/ConnectScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`.
 - **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
 - **Where websites come from** — GitHub's releases or a branch on a git server, and the servers that are on the phone. Start: `ui/SourceForm.kt`. Files: `ui/SiteSettings.kt`, `ui/SettingsScreen.kt`, `api/Models.kt`, `data/BackupFile.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
-- **Status and websites** — the phone in use, asked again every few seconds. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`.
+- **Status and websites** — the phone in use, asked again every few seconds. With plain `http`, only after a yes to the network. Start: `ui/WebsitesScreen.kt`. Files: `ui/Remote.kt`, `ui/SiteScreen.kt`, `data/NetworkGate.kt`, `CompanionApp.kt`, `app/src/test/java/io/github/lazydroidhost/companion/NetworkGateTest.kt`.
 - **Start and Stop** — wakes the websites up or puts them to sleep, if the phone can do that. Start: `ui/AppScreen.kt`. Files: `api/PhoneClient.kt`.
 - **Statistics** — what visitors did and what the phone needs, for all websites or one. Start: `ui/StatisticsScreen.kt`. Files: `api/Models.kt`, `design/`.
 - **Look** — auto, dark or light, chosen under Settings. Start: `ui/SettingsScreen.kt`. Files: `ui/MainActivity.kt`, `design/`, `app/src/main/res/values-night/`.

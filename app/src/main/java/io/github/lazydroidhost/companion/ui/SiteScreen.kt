@@ -62,7 +62,7 @@ internal fun SiteScreen(remote: Remote, id: String, numbersFirst: Boolean, edit:
                 site == null -> Muted("This website is no longer on ${remote.phone.title}.")
                 tab == 0 -> Overview(site, status, remote) { tab = 3 }
                 tab == 1 -> StatisticsOf(remote, status, site) { }
-                tab == 2 -> LogView(remote, site, status.settings.siteLogDays, scroll, program = site.program != null)
+                tab == 2 -> LogView(remote, site, status.settings.siteLogDays, scroll, edit, program = site.program != null)
                 else -> SiteSettings(site, status, remote, removed = back)
             }
         }
