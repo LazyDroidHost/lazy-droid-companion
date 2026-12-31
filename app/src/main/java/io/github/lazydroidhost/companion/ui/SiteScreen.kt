@@ -75,6 +75,7 @@ private fun Overview(site: Site, status: Status, remote: Remote, openSettings: (
     Section("Website", Symbol.WEBSITE) {
         if (site.repo == null) Muted("Nothing is installed yet. Visitors see a welcome page.") else SelectionContainer { Text(site.repo) }
         site.branch?.let { Muted("Branch $it") }
+        Renamed(site, remote)
         val checked = site.checkedAt?.let { "Last checked ${ago(status.time - it)}. " }.orEmpty()
         val mode = when (site.updates) {
             "automatic" -> "New releases are installed automatically."
@@ -130,7 +131,7 @@ private fun Overview(site: Site, status: Status, remote: Remote, openSettings: (
                 if (asked.waiting) Muted("${asked.version} waits for them, and only then goes live.")
                 Button(onClick = openSettings) { Text("Fill in settings") }
             }
-            if (program.runner != null && program.state != "needs-runner") Muted("In Runner ${program.runner}")
+            if (program.runner != null && program.state != "needs-runner") Muted("In Runner ${program.runner}" + program.runnerVersion?.let { ", version $it" }.orEmpty())
             // A phone that doesn't know about unsigned releases only installs signed ones.
             if (site.allowUnsigned != null && program.signer == null) Muted("This version isn't signed, so nobody can tell if it comes from its makers.")
             if (program.trial) Muted("This version is new and still has to prove itself. If it fails, the one before it comes back.")

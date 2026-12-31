@@ -61,10 +61,31 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
     site.appSettings?.let { AppSettingsCard(site, it, remote) }
     Section("Website", Symbol.WEBSITE) {
         SourceForm(site, status, phone, free) { source ->
-            fun install() = remote.change { change(site.id, source.fields()) }
-            if (site.repo == null) install()
-            else remote.ask("Replace ${site.name} on $phone?", "The phone installs ${source.repo}${if (source.server == null) "" else " from the branch ${source.branch}"} in its place. Visitors then see that website.", "Replace") { install() }
+            fun install(keepData: Boolean? = null) = remote.change { change(site.id, source.fields(keepData)) }
+            val data = source.data(site, status)
+            when {
+                site.repo == null -> install()
+                data == Source.Data.STAYS -> install(keepData = true)
+                data == Source.Data.ASK || data == Source.Data.EARLIER -> remote.ask(
+                    "Still the same web app on $phone?",
+                    (if (data == Source.Data.EARLIER) "${source.repo} was here before, and still has its own data from then.\n\n" else "") + "If ${site.name} only has a new name or a new place, keep its data. ${source.repo} then goes on with all that it has stored and with its settings, also the " +
+                        "secret ones. It has to be signed with the same key.\n\nAnother web app has to start empty. The data from before then stays on the phone, out of its " +
+                        "reach, until you remove this website.",
+                    if (data == Source.Data.EARLIER) "Go on with its own data from before" else "Same web app, keep its data",
+                    listOfNotNull(
+                        if (data == Source.Data.EARLIER) Answer("Same web app as now, keep the data of now") { install(keepData = true) } else null,
+                        Answer("Another one, start empty") { install(keepData = false) },
+                    ),
+                ) { install(keepData = if (data == Source.Data.EARLIER) null else true) }
+                else -> remote.ask(
+                    "Replace ${site.name} on $phone?",
+                    "The phone installs ${source.repo}${if (source.server == null) "" else " from the branch ${source.branch}"} in its place. Visitors then see that website." +
+                        if (data == Source.Data.LOST) " It starts without the data that the web app has stored. To keep that, first update LazyDroidHost." else "",
+                    "Replace",
+                ) { install() }
+            }
         }
+        Renamed(site, remote)
         Text(if (site.gitServer == null) "New releases" else "New versions", style = MaterialTheme.typography.titleMedium)
         Modes(site.updates, free) { set { put("updates", it) } }
         // Only web apps with a program are signed.
@@ -81,6 +102,11 @@ internal fun SiteSettings(site: Site, status: Status, remote: Remote, removed: (
                 "Allow",
             ) { set { put("allowUnsigned", true) } }
         }
+    }
+    if (status.runnerUpdates != null) Section("Name", Symbol.PAGE) {
+        Entry("Name", site.displayName.orEmpty(), site.repo?.substringAfterLast('/') ?: "New website", KeyboardType.Text, "Save", free, mayBeEmpty = true) { set { put("displayName", it) } }
+        Muted("Only for you. Empty: the name of the repository.")
+        SelectionContainer { Muted("ID ${site.id}. It stays the same, whatever the website or its repository is called.") }
     }
     Section("Addresses", Symbol.LINK) {
         SwitchRow(
@@ -144,15 +170,24 @@ private fun Https(site: Site, on: Boolean, status: Status, phone: String, free: 
     Entry("Port for HTTPS", site.httpsPort?.toString().orEmpty(), "8443", KeyboardType.Number, "Save", free) { set { put("httpsPort", port(it)) } }
 }
 
+/** GitHub leads from the old name to the new one, but the signature of a web app is only good for one of them. */
+@Composable
+internal fun Renamed(site: Site, remote: Remote) {
+    val new = site.movedTo ?: return
+    Text("This repository is now called $new.")
+    Muted(if (site.program != null) "With the new name, the web app keeps its data and settings." else "With the new name, everything else stays as it is.")
+    Button(enabled = !remote.busy && site.activity == "idle", onClick = { remote.change { change(site.id, Source(new, null, Source.BRANCH).fields(keepData = true)) } }) { Text("Use the new name") }
+}
+
 /** A port the way the API wants it. If it isn't a number, the phone says what it has to be. */
 internal fun port(typed: String): JsonPrimitive = typed.toIntOrNull()?.let { JsonPrimitive(it) } ?: JsonPrimitive(typed)
 
 /** A field with its own button, which only works once there is something new in it. */
 @Composable
-private fun Entry(label: String, now: String, example: String, type: KeyboardType, button: String, enabled: Boolean, save: (String) -> Unit) {
+private fun Entry(label: String, now: String, example: String, type: KeyboardType, button: String, enabled: Boolean, mayBeEmpty: Boolean = false, save: (String) -> Unit) {
     val focus = LocalFocusManager.current
     var text by rememberSaveable(now) { mutableStateOf(now) }
-    val ready = enabled && text.isNotBlank() && text.trim() != now
+    val ready = enabled && (mayBeEmpty || text.isNotBlank()) && text.trim() != now
     fun send() {
         if (!ready) return
         focus.clearFocus()

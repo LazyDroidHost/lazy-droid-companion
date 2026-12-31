@@ -32,6 +32,7 @@ internal fun SettingsScreen(status: Status, remote: Remote) {
     fun set(name: String, on: Boolean) = remote.change { changeSettings(buildJsonObject { put(name, on) }) }
 
     AppCard(status, remote)
+    RunnersCard(status, remote)
     Section("General", Symbol.SETTINGS) {
         settings.startWithPhone?.let {
             SwitchRow("Start with the phone", "After a restart, the websites come back by themselves, unless somebody stopped them.", it, Symbol.POWER, free) { on -> set("startWithPhone", on) }
@@ -102,6 +103,34 @@ private fun AppCard(status: Status, remote: Remote) {
             Text("New versions", style = MaterialTheme.typography.titleMedium)
             Modes(mode, !remote.busy) { remote.change { changeSettings(buildJsonObject { put("appUpdates", it) }) } }
         }
+    }
+}
+
+/** The small apps in which web apps run, and the update of all of them. The first install is always up to somebody at the phone. */
+@Composable
+private fun RunnersCard(status: Status, remote: Remote) {
+    if (status.runners.isEmpty()) return
+    val updates = status.runnerUpdates
+    val phone = remote.phone.title
+    Section("Runners", Symbol.PROGRAM) {
+        Muted("Small apps on the phone in which web apps run, away from the rest of it. They come with LazyDroidHost.")
+        for (one in status.runners) {
+            val old = one.number in updates?.outdated.orEmpty()
+            SymbolRow(
+                if (old) Symbol.UPDATE else Symbol.GOOD, "Runner ${one.number}, version ${one.version}" + if (old) ", needs an update" else "",
+                status.sites.filter { it.id in one.sites }.joinToString { it.name }.ifEmpty { "No web app in it" }, tint = if (old) palette.warn else palette.good,
+            )
+        }
+        when {
+            updates == null -> Unit
+            updates.updating != null -> Working("Updating Runner ${updates.updating}", null)
+            updates.outdated.isEmpty() -> Muted("All of them are up to date.")
+            !updates.alone -> Muted("Somebody has to tap Update on the phone, at the top of Websites.")
+            else -> Button(enabled = !remote.busy, onClick = {
+                remote.ask("Update the Runners on $phone?", "Each web app is offline for a few seconds. Its data stays.", "Update") { remote.change { updateRunners() } }
+            }) { Text(if (updates.outdated.size > 1) "Update all Runners" else "Update Runner ${updates.outdated.single()}") }
+        }
+        updates?.problem?.let { Wrong(it) }
     }
 }
 

@@ -18,7 +18,8 @@ tablet.** See how they are and what they serve, and add, update or change websit
   releases, go back to an older version, and change the settings of each. That includes HTTPS on the local network, with the
   certificates that are on the phone, and websites from a private repository or another git server that the phone knows.
 - **Statistics.** Visitors, speed, errors, and what the phone needs for them, as numbers and charts.
-- **Web apps.** Fill in the settings that a web app asks for, and let it share a Runner that is already on the phone.
+- **Web apps.** Fill in the settings that a web app asks for, and let it share a Runner that is already on the phone. See the versions of the
+  Runners, and update them.
 - **Logs.** Of LazyDroidHost and of each website, while it happens. Show only errors, leave out bots, or delete a log.
 - **Backup.** Save the websites and settings of a phone to a file, and restore them, also on another phone.
 - **Settings of LazyDroidHost**, and its updates.

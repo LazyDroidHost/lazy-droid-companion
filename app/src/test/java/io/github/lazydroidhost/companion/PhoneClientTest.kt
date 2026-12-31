@@ -285,4 +285,31 @@ class PhoneClientTest {
         server.shutdown()
         assertTrue("attic doesn't answer" in refused(client))
     }
+
+    @Test fun `knows when to ask about the data of a web app`() = runBlocking {
+        val fields = """"sites":[{"id":"main","name":"My shop","displayName":"My shop","repo":"me/shop","movedTo":"me/new","earlierRepos":["me/old","git.example.com/me/old"],"program":{"state":"running","runner":1,"runnerVersion":2}},
+            {"id":"b","name":"blog","repo":"git.example.com/me/blog","gitServer":"g","branch":"ldh","program":{"state":"running"}},{"id":"c","name":"c","repo":"me/c"}]"""
+        answer("""{"runners":[{"number":1,"version":2,"sites":["main"]}],"runnerUpdates":{"newest":3,"outdated":[1],"alone":true,"updating":null,"problem":null},"gitServers":[{"id":"g","host":"git.example.com"},{"id":"h","host":"other.example.com"}],$fields}""")
+        val status = client().status()
+        assertEquals(listOf(1), status.runnerUpdates!!.outdated)
+        assertEquals(2L to 2L, status.runners.single().version to status.sites.first().program!!.runnerVersion)
+        fun data(site: Int, repo: String, server: String? = null) = Source(repo, server, Source.BRANCH).data(status.sites[site], status)
+        assertEquals(Source.Data.ASK, data(0, "me/other"))
+        assertEquals(Source.Data.STAYS, data(0, "Me/New"))
+        assertEquals(listOf(Source.Data.EARLIER, Source.Data.EARLIER, Source.Data.ASK), listOf(data(0, "me/Old"), data(0, "me/old", "g"), data(0, "me/old", "h")))
+        // Of the same name, but somewhere else.
+        assertEquals(Source.Data.ASK, data(0, "me/new", "g"))
+        assertEquals(Source.Data.ASK, data(1, "me/blog"))
+        assertEquals(Source.Data.NONE, data(1, "me/blog", "g"))
+        assertEquals(Source.Data.NONE, data(2, "me/other"))
+        assertEquals("""{"repo":"me/new","keepData":true}""", "${Source("me/new", null, Source.BRANCH).fields(keepData = true)}")
+        // An older phone can't keep it.
+        answer("{$fields}")
+        val older = client().status()
+        assertEquals(Source.Data.LOST, Source("me/new", null, Source.BRANCH).data(older.sites[0], older))
+        answer("{}", 202)
+        client().updateRunners()
+        repeat(2) { server.takeRequest() }
+        assertEquals("POST /api/v1/runners/update HTTP/1.1", server.takeRequest().requestLine)
+    }
 }
