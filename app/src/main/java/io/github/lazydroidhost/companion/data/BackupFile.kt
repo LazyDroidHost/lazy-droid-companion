@@ -13,8 +13,22 @@ import kotlinx.serialization.json.decodeFromJsonElement
  */
 class BackupFile private constructor(private val all: JsonObject, val sites: List<Site>, val gitServers: List<Server>) {
     @Serializable
-    data class Site(val id: String = "", val port: Int = 0, val repo: Repo? = null) {
-        val title get() = "${repo?.name ?: "New website"} (port $port)"
+    data class Site(
+        val id: String = "",
+        val port: Int = 0,
+        val repo: Repo? = null,
+        /** Whether a web app may come without a signature. */
+        val allowUnsigned: Boolean = false,
+        /** Whether it has a temporary address, which is public. */
+        val temporary: Boolean = false,
+        val localNetwork: Boolean = false,
+        /** Only for the local network. */
+        val https: Boolean = false,
+        /** The number of the Runner a web app is in. 0 without one. */
+        val runner: Int = 0,
+    ) {
+        /** With the whole repository: a stranger's can have the same name. */
+        val title get() = "${repo ?: "New website"} (port $port)"
     }
 
     @Serializable

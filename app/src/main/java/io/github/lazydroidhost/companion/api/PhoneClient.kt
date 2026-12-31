@@ -156,7 +156,8 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
                 .header("Authorization", "Bearer ${phone.key}")
                 .header("User-Agent", "ldh-companion/${BuildConfig.VERSION_NAME}")
                 .apply {
-                    if (phone.accessId != null && phone.accessSecret != null) {
+                    // Cloudflare always has HTTPS. Without it, others on the network could read the service token.
+                    if (url.isHttps && phone.accessId != null && phone.accessSecret != null) {
                         header("CF-Access-Client-Id", phone.accessId)
                         header("CF-Access-Client-Secret", phone.accessSecret)
                     }

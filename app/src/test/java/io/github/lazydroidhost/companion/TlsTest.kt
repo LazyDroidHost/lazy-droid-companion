@@ -114,6 +114,8 @@ class TlsTest {
         client.serve(true)
         assertEquals(listOf("GET /api/v1/status HTTP/1.1", "POST /api/v1/start HTTP/1.1"), phone.got.map { it.lines().first() })
         assertTrue(phone.got.all { "Authorization: Bearer good" in it })
+        // Encrypted, so the service token for Cloudflare Access goes along.
+        assertTrue(phone.got.all { "CF-Access-Client-Id: i\r\n" in it && "CF-Access-Client-Secret: s3cret\r\n" in it })
     }
 
     @Test fun anotherCertificateThanLastTimeGetsNothing() {
@@ -133,9 +135,28 @@ class TlsTest {
         assertTrue(client(phone, http = http).certificate()!!.known)
         assertEquals(emptyList<String>(), phone.all())
         client(phone, http = http).status()
-        // Also if the phone had one of its own before.
-        client(phone, own().fingerprint, http).status()
+        client(phone, http = http).serve(true)
         assertEquals(2, phone.got.size)
+        assertTrue(phone.got.all { "CF-Access-Client-Id: i\r\n" in it && "CF-Access-Client-Secret: s3cret\r\n" in it })
+    }
+
+    @Test fun aComparedCertificateIsTheOnlyOne() = runBlocking {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val http = knowing(root)
+        fun signed() = HeldCertificate.Builder().addSubjectAlternativeName("127.0.0.1").signedBy(root).build()
+        val certificate = signed()
+        val phone = play(certificate)
+        // Android trusts it, and the name fits. But the user has compared another one, of the phone itself or also signed.
+        for (compared in listOf(own(), signed())) {
+            val client = client(phone, compared.fingerprint, http)
+            for (e in listOf(refused { client.status() }, refused { client.serve(false) })) {
+                assertTrue(e.message, "another certificate" in e.message && "nothing was sent" in e.message)
+                assertTrue(e.stranger)
+            }
+        }
+        assertEquals(emptyList<String>(), phone.all())
+        client(phone, certificate.fingerprint, http).status()
+        assertEquals(1, phone.got.size)
     }
 
     @Test fun theNameHasToFitUnlessItWasCompared() = runBlocking {

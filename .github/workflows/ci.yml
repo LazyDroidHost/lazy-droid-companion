@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Compare design/ with its home in LazyDroidHost
         run: |
           commit="$(cat design-commit.txt)"
@@ -29,16 +29,16 @@ jobs:
           mkdir copy
           git archive "$commit:design" | tar -x -C copy
           diff -r copy "$GITHUB_WORKSPACE/design" || { echo "::error::design/ differs from LazyDroidHost. Change it there, then run its scripts/copy-design.sh."; exit 1; }
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       # The release variant is built too (with the debug key), so that a tagged release is never the
       # first time it is built.
       - name: Build, test and lint
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :design:testDebugUnitTest :design:lintDebug :app:assembleRelease
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ldh-companion-debug-apk
           path: app/build/outputs/apk/debug/*.apk

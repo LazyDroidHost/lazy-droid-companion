@@ -15,8 +15,9 @@ import okhttp3.OkHttpClient
 data class Shown(val fingerprint: String, val expiresAt: Long, val known: Boolean)
 
 /**
- * Whom to trust with HTTPS. What Android trusts always works, such as the certificate of a tunnel. A phone can also make its own:
- * nobody vouches for that one, so the user compares its fingerprint once. Then exactly this certificate is good too, at any address.
+ * Whom to trust with HTTPS. What Android trusts works, such as the certificate of a tunnel. A phone can also make its own: nobody
+ * vouches for that one, so the user compares its fingerprint once. From then on, only this certificate is good, at any address, and
+ * no other one, not even if Android trusts it.
  */
 @SuppressLint("CustomX509TrustManager")
 internal object Tls {
@@ -24,11 +25,9 @@ internal object Tls {
     fun fingerprint(certificate: X509Certificate): String =
         MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString(":") { "%02X".format(it) }
 
-    /** [http], but it also trusts the certificate with the fingerprint [pinned]. */
-    fun trusting(http: OkHttpClient, pinned: String): OkHttpClient {
-        val names = http.hostnameVerifier
-        return http.with(Pinned(http.trust, pinned)) { host, session -> leafOf(session)?.let(::fingerprint) == pinned || names.verify(host, session) }
-    }
+    /** [http], but it only trusts the certificate with the fingerprint [pinned], whatever Android says. */
+    fun trusting(http: OkHttpClient, pinned: String): OkHttpClient =
+        http.with(Pinned(http.trust, pinned)) { _, session -> leafOf(session)?.let(::fingerprint) == pinned }
 
     /** [http], but it only looks at the certificate, and hands it to [seen]. It always hangs up before it has sent a request. */
     fun looking(http: OkHttpClient, seen: (Shown) -> Unit): OkHttpClient {
@@ -53,7 +52,7 @@ internal object Tls {
 
     private fun X509Certificate.shown(known: Boolean) = Shown(fingerprint(this), notAfter.time, known)
 
-    /** Asks Android, but not only. */
+    /** Has its own rule for servers, and leaves the rest to Android. */
     private abstract class Trust(protected val android: X509TrustManager) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = android.checkClientTrusted(chain, authType)
         override fun getAcceptedIssuers(): Array<X509Certificate> = android.acceptedIssuers
@@ -61,7 +60,7 @@ internal object Tls {
 
     private class Pinned(android: X509TrustManager, private val pinned: String) : Trust(android) {
         override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
-            if (fingerprint(chain.first()) != pinned) android.checkServerTrusted(chain, authType)
+            if (fingerprint(chain.first()) != pinned) throw CertificateException("Certificate does not match pinned fingerprint")
         }
     }
 

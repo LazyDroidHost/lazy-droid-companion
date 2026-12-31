@@ -92,13 +92,20 @@ internal fun BackupCard(status: Status, remote: Remote) {
     }
 }
 
-private fun consequences(backup: BackupFile, status: Status, phone: String): String {
+/** What the user reads before a restore: what comes, what goes, and what gets less safe. */
+internal fun consequences(backup: BackupFile, status: Status, phone: String): String {
     val lost = status.sites.filter { site -> site.repo != null && !backup.keeps(site.id, site.repo) }
+    fun titles(which: (BackupFile.Site) -> Boolean) = backup.sites.filter(which).joinToString { it.title }.ifEmpty { null }
+    val shared = backup.sites.filter { it.runner > 0 }.groupBy { it.runner }.filterValues { it.size > 1 }.values
     return listOfNotNull(
         "From the backup: ${backup.sites.joinToString { it.title }.ifEmpty { "no websites" }}. The phone downloads their newest versions.",
         lost.takeIf { it.isNotEmpty() }?.let { all ->
-            "Removed from $phone: ${all.joinToString { "${it.name} (port ${it.port})" }}" + if (all.any { it.program != null }) ", with all the data that web apps have stored." else "."
+            "Removed from $phone: ${all.joinToString { "${it.repo ?: it.name} (port ${it.port})" }}" + if (all.any { it.program != null }) ", with all the data that web apps have stored." else "."
         },
+        titles { it.allowUnsigned }?.let { "Allows unsigned web apps for $it: whoever can publish there can run a program on $phone." },
+        titles { it.temporary }?.let { "Opens a public temporary address for $it." },
+        titles { it.localNetwork && !it.https }?.let { "Opens to the local network without HTTPS for $it." },
+        *shared.map { all -> "Shares a Runner between ${all.joinToString { it.title }}: those web apps can read each other's data and secrets." }.toTypedArray(),
         backup.gitServers.filter { it.login != "NONE" && status.gitServers.orEmpty().none { here -> here.id == it.id } }.takeIf { it.isNotEmpty() }?.let { all ->
             "Then enter the login again on $phone for ${all.joinToString { it.name }}, under Settings > Git servers. No backup has the logins in it."
         },

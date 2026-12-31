@@ -46,10 +46,13 @@ import io.github.lazydroidhost.design.Symbol
 import io.github.lazydroidhost.design.Wrong
 import java.util.UUID
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The form for a new phone, or for the [saved] one. It's only saved once the phone has answered. */
 @Composable
 internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, back: (() -> Unit)?, done: (new: Boolean) -> Unit) {
+    KeepScreenPrivate()
     var name by rememberSaveable { mutableStateOf(saved?.name.orEmpty()) }
     var address by rememberSaveable { mutableStateOf(saved?.address.orEmpty()) }
     var access by rememberSaveable { mutableStateOf(saved?.accessId != null) }
@@ -59,7 +62,12 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
     var accessSecret by remember { mutableStateOf("") }
     // The fingerprint of the certificate that the user has compared.
     var trusted by rememberSaveable { mutableStateOf(saved?.certificate) }
+    // The address that [trusted] belongs to.
+    var trustedAt by rememberSaveable { mutableStateOf(saved?.address) }
     var offer by remember { mutableStateOf<Shown?>(null) }
+    // The address that saved secrets would go to now, while the user is asked about it, and the one with a yes.
+    var asking by remember { mutableStateOf<String?>(null) }
+    var confirmed by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -78,11 +86,22 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
             accessSecret = if (access) accessSecret.trim().ifEmpty { saved?.accessSecret.orEmpty() } else null,
         )
         problem = when {
+            access && !where.toHttpUrl().isHttps -> "Cloudflare Access needs an https address."
             !Phones.canBeSent(phone.key) -> "Enter the key from LazyDroidHost. It has only letters, digits and dashes."
             access && !(Phones.canBeSent(phone.accessId!!) && Phones.canBeSent(phone.accessSecret!!)) -> "Enter both parts of the service token, without spaces."
             else -> phones.problem(phone)
         }
         if (problem != null) return
+        val reusingSecrets = saved != null && (key.isBlank() || (access && (accessId.isBlank() || accessSecret.isBlank())))
+        if (addressChangeWarning(saved?.address, where, reusingSecrets) != AddressChange.NONE && confirmed != where) {
+            asking = where
+            return
+        }
+        // Another phone has another certificate. The saved one is only good for the saved address.
+        if (!sameHost(trustedAt, where)) {
+            trusted = saved?.certificate?.takeIf { sameHost(saved.address, where) }
+            trustedAt = where
+        }
         busy = true
         // The yes is for the network that the user sees now, even if this device joins another one before the phone answers.
         val network = app.network.value
@@ -136,6 +155,56 @@ internal fun ConnectScreen(app: CompanionApp, phones: Phones, saved: Phone?, bac
             connect()
         }
     }
+    val where = asking
+    if (saved != null && where != null) {
+        AddressQuestion(saved, where, cancel = { asking = null }) {
+            confirmed = where
+            asking = null
+            connect()
+        }
+    }
+}
+
+/** What is risky about sending saved secrets to the new address of a phone. */
+internal enum class AddressChange { NONE, HOST_CHANGED, DOWNGRADED_TO_HTTP }
+
+/** Another port, or https instead of http, is fine on the same host. Without https is the worst, so it wins if the host changed too. */
+internal fun addressChangeWarning(savedAddress: String?, newAddress: String, reusingSecrets: Boolean): AddressChange {
+    if (savedAddress == null || !reusingSecrets) return AddressChange.NONE
+    val old = savedAddress.toHttpUrlOrNull()
+    val next = newAddress.toHttpUrlOrNull()
+    return when {
+        old?.isHttps == true && next?.isHttps == false -> AddressChange.DOWNGRADED_TO_HTTP
+        !sameHost(savedAddress, newAddress) -> AddressChange.HOST_CHANGED
+        else -> AddressChange.NONE
+    }
+}
+
+private fun sameHost(one: String?, other: String): Boolean {
+    val host = one?.toHttpUrlOrNull()?.host ?: return false
+    return host.equals(other.toHttpUrlOrNull()?.host, ignoreCase = true)
+}
+
+/** Before anything saved for [phone] goes to [where], if that is another host or no longer encrypted. */
+@Composable
+private fun AddressQuestion(phone: Phone, where: String, cancel: () -> Unit, send: () -> Unit) {
+    val open = addressChangeWarning(phone.address, where, reusingSecrets = true) == AddressChange.DOWNGRADED_TO_HTTP
+    val moved = !sameHost(phone.address, where)
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(if (moved) "Send what is saved to another address?" else "Send what is saved without encryption?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("You didn't enter everything again. So the app sends the key or service token that it saved for ${phone.title} to the new address.")
+                Text("Saved: ${phone.address}\nNew: $where")
+                if (moved) Text("This is another address than before. Whoever is there gets what is saved, and could use it to get into your phone. Send it only if this is still the same phone.")
+                if (open) Text("The new address starts with http://, so the connection is no longer encrypted. Others on the network could read what is sent.")
+                Muted("Nothing was sent yet.")
+            }
+        },
+        confirmButton = { TextButton(onClick = send) { Text("Send") } },
+        dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
+    )
 }
 
 /** Nobody vouches for a certificate that a phone made itself. So the user compares it. [changed] if there was another one before. */
