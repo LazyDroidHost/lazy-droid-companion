@@ -124,6 +124,9 @@ class PhoneClient(private val plain: OkHttpClient, private val phone: Phone) {
     suspend fun checkApp() = act("POST", "app", "check")
     suspend fun installApp() = act("POST", "app", "install")
 
+    /** Updates all Runners that are older than those in LazyDroidHost. */
+    suspend fun updateRunners() = act("POST", "runners", "update")
+
     suspend fun log(query: LogQuery): LogPage {
         val url = if (query.site == null) url("log") else url("sites", query.site, if (query.printed) "output" else "log")
         url.addQueryParameter("limit", "${query.limit}")

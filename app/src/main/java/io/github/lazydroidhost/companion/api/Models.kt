@@ -22,6 +22,8 @@ data class Status(
     val gitServers: List<GitServer>? = null,
     /** The small apps in which web apps run. They are only installed on the phone. */
     val runners: List<Runner> = emptyList(),
+    /** Null if the phone doesn't say. Such a phone doesn't know [Site.displayName] and the question about the data of web apps either. */
+    val runnerUpdates: RunnerUpdates? = null,
     val problems: List<Problem> = emptyList(),
     val usage: Usage? = null,
 )
@@ -61,7 +63,20 @@ data class Route(val address: String = "", val service: String = "", val site: S
 
 /** [sites] are the IDs of the web apps in it. */
 @Serializable
-data class Runner(val number: Int = 0, val sites: List<String> = emptyList())
+data class Runner(val number: Int = 0, val version: Long = 0, val sites: List<String> = emptyList())
+
+/** Whether the Runners are as new as those that LazyDroidHost has with it. */
+@Serializable
+data class RunnerUpdates(
+    val newest: Long = 0,
+    /** The numbers of those that are older. */
+    val outdated: List<Int> = emptyList(),
+    /** Whether they can be updated without anybody at the phone. */
+    val alone: Boolean = false,
+    /** The one that is being updated right now. */
+    val updating: Int? = null,
+    val problem: String? = null,
+)
 
 @Serializable
 data class Settings(
@@ -123,6 +138,7 @@ data class GitServer(
     val name: String = "",
     /** Such as "ssh://git@git.example.com:2222". */
     val address: String = "",
+    val host: String = "",
     /** ssh-key, password or none */
     val login: String = "",
     val publicKey: String? = null,
@@ -136,11 +152,17 @@ data class GitServer(
 data class Site(
     val id: String = "",
     val name: String = "",
+    /** What the user calls it. Null if it only has the name of its repository. */
+    val displayName: String? = null,
     /** "owner/repo" on GitHub, or with the name of its git server in front. */
     val repo: String? = null,
     /** The ID of one of the [Status.gitServers]. Null if it comes from GitHub's releases. */
     val gitServer: String? = null,
     val branch: String? = null,
+    /** The new name of the repository, if somebody has renamed it on GitHub. */
+    val movedTo: String? = null,
+    /** Those that were here before, in small letters, and still have data of their own. */
+    val earlierRepos: List<String> = emptyList(),
     val port: Int = 0,
     /** automatic, ask or off */
     val updates: String = "",
@@ -220,6 +242,7 @@ data class Program(
     val state: String = "",
     /** The one it runs in, or the one it needs. Null if all are taken. */
     val runner: Int? = null,
+    val runnerVersion: Long? = null,
     /** Whether it can still share one that is there. After that, its data is in there. */
     val canChooseRunner: Boolean = false,
     val trial: Boolean = false,

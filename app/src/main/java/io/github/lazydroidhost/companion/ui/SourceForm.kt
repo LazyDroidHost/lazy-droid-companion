@@ -41,12 +41,43 @@ import kotlinx.serialization.json.put
 /** Where a website comes from. [server] is the ID of a git server, or null for GitHub's releases. */
 data class Source(val repo: String, val server: String?, val branch: String) {
     /** What the phone gets. It understands whole addresses too, and finds the git server for them. */
-    fun fields(): JsonObject = buildJsonObject {
+    fun fields(keepData: Boolean? = null): JsonObject = buildJsonObject {
         put("repo", repo)
+        if (keepData != null) put("keepData", keepData)
         if (server != null) {
             put("gitServer", server)
             put("branch", branch)
         }
+    }
+
+    /** What this would mean for the data of the web app that [site] has now. */
+    fun data(site: Site, status: Status): Data {
+        val now = of(site)
+        fun same(name: String?) = repo.equals(name, ignoreCase = true)
+        return when {
+            // An older phone always lets it start empty.
+            status.runnerUpdates == null -> if (site.program == null || (same(now.repo) && server == now.server)) Data.NONE else Data.LOST
+            server == null && same(site.movedTo) -> Data.STAYS
+            site.program == null || (same(now.repo) && server == now.server) -> Data.NONE
+            listOfNotNull(status.gitServers?.firstOrNull { it.id == server }?.host, repo).joinToString("/").lowercase() in site.earlierRepos -> Data.EARLIER
+            else -> Data.ASK
+        }
+    }
+
+    /** What becomes of the data of a web app. */
+    enum class Data {
+        /** Nothing to say about it. */
+        NONE,
+
+        /** GitHub itself says that it's the same repository. */
+        STAYS,
+
+        /** The user has to say if it's the same web app. */
+        ASK,
+
+        /** The same, but it was here before, and can also have its own data back. */
+        EARLIER,
+        LOST,
     }
 
     companion object {

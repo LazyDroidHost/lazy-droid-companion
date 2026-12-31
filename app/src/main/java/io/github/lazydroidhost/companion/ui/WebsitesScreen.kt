@@ -72,6 +72,7 @@ private fun PhoneCard(status: Status, old: Boolean) {
         status.usage?.let { PhoneGauges(it.shown(status), old, hardware.batteryPercent?.toDouble(), battery) }
         status.app.update.available?.let { Text("$it of LazyDroidHost is ready, see Settings.") }
         status.app.update.problem?.let { Wrong(it) }
+        if (status.runnerUpdates?.outdated?.isNotEmpty() == true) Text("Runners need an update, see Settings.")
         status.domain.problem?.let { Wrong("Your own domain: $it") }
     }
 }

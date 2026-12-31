@@ -26,9 +26,11 @@ class BackupFile private constructor(private val all: JsonObject, val sites: Lis
         val https: Boolean = false,
         /** The number of the Runner a web app is in. 0 without one. */
         val runner: Int = 0,
+        /** What the user calls it. */
+        val displayName: String = "",
     ) {
         /** With the whole repository: a stranger's can have the same name. */
-        val title get() = "${repo ?: "New website"} (port $port)"
+        val title get() = "${repo ?: "New website"} (${if (displayName.isEmpty()) "" else "called $displayName, "}port $port)"
     }
 
     @Serializable

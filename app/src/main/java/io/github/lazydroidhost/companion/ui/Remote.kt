@@ -2,6 +2,7 @@ package io.github.lazydroidhost.companion.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,8 +44,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Something to say yes or no to. [title] names the phone. */
-internal class Question(val title: String, val text: String, val yes: String, val change: () -> Unit)
+/** Something to say yes or no to. [title] names the phone. [others] are more answers that do something. */
+internal class Question(val title: String, val text: String, val yes: String, val others: List<Answer> = emptyList(), val change: () -> Unit)
+
+internal class Answer(val text: String, val change: () -> Unit)
 
 /**
  * The phone in use, as the screens see it: its newest status, and the way to change something on it. [mayAsk] says whether the key may
@@ -104,7 +108,7 @@ internal class Remote(
         while (true) {
             look()
             val now = status
-            delay(if (now != null && (now.app.update.activity != "idle" || now.sites.any { it.activity != "idle" })) BUSY_MS else REFRESH_MS)
+            delay(if (now != null && (now.app.update.activity != "idle" || now.runnerUpdates?.updating != null || now.sites.any { it.activity != "idle" })) BUSY_MS else REFRESH_MS)
         }
     }
 
@@ -151,8 +155,8 @@ internal class Remote(
 
     fun change(what: suspend PhoneClient.() -> Unit) = change(what) { }
 
-    fun ask(title: String, text: String, yes: String, change: () -> Unit) {
-        question = Question(title, text, yes, change)
+    fun ask(title: String, text: String, yes: String, others: List<Answer> = emptyList(), change: () -> Unit) {
+        question = Question(title, text, yes, others, change)
     }
 
     private companion object {
@@ -211,12 +215,19 @@ internal fun Dialogs(remote: Remote) {
             // What a restore does can be a long list.
             text = { Text(question.text, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = {
+                @Composable
+                fun Choose(text: String, change: () -> Unit) = TextButton(onClick = {
                     remote.question = null
-                    question.change()
-                }) { Text(question.yes) }
+                    change()
+                }) { Text(text) }
+                // Three long answers don't fit next to each other.
+                Column(horizontalAlignment = Alignment.End) {
+                    Choose(question.yes, question.change)
+                    question.others.forEach { Choose(it.text, it.change) }
+                    if (question.others.isNotEmpty()) Choose("Cancel") { }
+                }
             },
-            dismissButton = { TextButton(onClick = { remote.question = null }) { Text("Cancel") } },
+            dismissButton = if (question.others.isNotEmpty()) null else ({ TextButton(onClick = { remote.question = null }) { Text("Cancel") } }),
         )
     }
     remote.refusal?.let { why ->
