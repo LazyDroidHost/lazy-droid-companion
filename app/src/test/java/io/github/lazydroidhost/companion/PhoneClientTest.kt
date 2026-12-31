@@ -57,8 +57,9 @@ class PhoneClientTest {
         val request = server.takeRequest()
         assertEquals("/api/v1/status", request.path)
         assertEquals("Bearer good", request.getHeader("Authorization"))
-        assertEquals("i", request.getHeader("CF-Access-Client-Id"))
-        assertEquals("s3cret", request.getHeader("CF-Access-Client-Secret"))
+        // Never without encryption. TlsTest has the same with HTTPS, where they are sent.
+        assertNull(request.getHeader("CF-Access-Client-Id"))
+        assertNull(request.getHeader("CF-Access-Client-Secret"))
     }
 
     @Test fun `knows what can't be used in the live version`() = runBlocking {
@@ -262,7 +263,9 @@ class PhoneClientTest {
         assertTrue("doesn't understand" in refused())
         server.enqueue(MockResponse().setBody("<h1>Router</h1>"))
         assertTrue("isn't LazyDroidHost" in refused())
-        assertTrue("can't be sent" in refused(client("s3cret\n")))
+        assertTrue("can't be sent" in refused(client(key = "good\n")))
+        // The service token is only sent with HTTPS. This fails before anything connects.
+        assertTrue("can't be sent" in refused(PhoneClient(http, Phone("1", "attic", "https://127.0.0.1:1", "good", "i", "s3cret\n"))))
     }
 
     @Test fun theKeyNeverFollowsARedirect() {

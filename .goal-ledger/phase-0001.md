@@ -1,61 +1,54 @@
-# phase-0001 — Add NetworkGate and active-network watcher
+# phase-0001 — Enforce strict certificate pinning, HTTPS-only Access headers, and full backup restore warnings
 
 - Status: done
 - Owner: executor
 - Depends on: none
-- Goal: Add a pure, unit-tested `NetworkGate` for per-network approval of plain `http://` phones and wire Android's `ConnectivityManager` default network handle into `CompanionApp` with zero new permissions.
-- Done when: `ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}" ./gradlew :app:testDebugUnitTest --tests "io.github.lazydroidhost.companion.NetworkGateTest"` passes and `:app:compileDebugKotlin` succeeds.
-- Pattern to follow: `app/src/main/java/io/github/lazydroidhost/companion/data/Address.kt`, `app/src/main/java/io/github/lazydroidhost/companion/CompanionApp.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`
+- Goal: Make `Tls.Pinned` accept only the pinned fingerprint, stop `PhoneClient` from sending Cloudflare Access headers over plain `http://`, and show full repository paths plus security-flag warnings in the backup restore confirmation dialog.
+- Done when: `ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}" ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` exits 0 with unit tests verifying all three behaviors.
+- Pattern to follow: `app/src/main/java/io/github/lazydroidhost/companion/api/Tls.kt:28-66`, `app/src/main/java/io/github/lazydroidhost/companion/api/PhoneClient.kt:152-167`, `app/src/main/java/io/github/lazydroidhost/companion/data/BackupFile.kt:14-42`, and `app/src/main/java/io/github/lazydroidhost/companion/ui/BackupCard.kt:95-107`.
 
 ## Context
-Read `DOX.md` before editing. `ACCESS_NETWORK_STATE` is already declared in `app/src/main/AndroidManifest.xml:15` — do NOT add any new permission (especially no location permission). Never edit `design/`.
-Decisions made by planner:
-1. **`app/src/main/java/io/github/lazydroidhost/companion/data/NetworkGate.kt`**:
-   - Pure Kotlin class (no Android imports, so it runs on plain JVM JUnit tests) backed by `MutableStateFlow<Map<String, Approved>>` where `Approved(val address: String, val network: Long)`.
-   - Exposes `val approvals: StateFlow<Map<String, Approved>>` (or a helper `fun allowed(phone: Phone, network: Long?): Boolean` plus `StateFlow` revision/state so Compose recomposes immediately on approval or network change).
-   - Rules for `allowed(phone: Phone, network: Long?)`:
-     - If `!Address.isOpen(phone.address)` (`https://` or loopback `localhost`/`127.x`/`::1`), ALWAYS return `true` (even when `network == null`).
-     - If `Address.isOpen(phone.address)`: return `network != null && approvals.value[phone.id] == Approved(phone.address, network)`.
-     - Notice keying approval by BOTH `phone.address` AND `network` means editing a phone's address to another `http://` host automatically invalidates old approval, and switching Wi-Fi networks (new `networkHandle`) or cold-starting the app (empty in-memory map) immediately pauses polling!
-   - Methods:
-     - `fun approve(phone: Phone, network: Long?)`: if `network != null && Address.isOpen(phone.address)`, records `phone.id -> Approved(phone.address, network)`.
-     - `fun forget(id: String)`: removes `id` from `approvals`.
-2. **`app/src/main/java/io/github/lazydroidhost/companion/CompanionApp.kt`**:
-   - Hold `val openNetworks = NetworkGate()` and `private val _network = MutableStateFlow<Long?>(null); val network: StateFlow<Long?> = _network`.
-   - In `onCreate()`, initialize `_network.value = connectivity.activeNetwork?.networkHandle` and register `connectivity.registerDefaultNetworkCallback(...)` (minSdk is 28, so `registerDefaultNetworkCallback` and `Network.networkHandle` are available on all supported Android versions):
-     - `onAvailable(network: Network)` → `_network.value = network.networkHandle`
-     - `onLost(network: Network)` → if `_network.value == network.networkHandle`, set `_network.value = connectivity.activeNetwork?.networkHandle` (or `null` if none).
-   - Wrap registration in `runCatching` (matching defensive Android platform patterns in this codebase) so a device quirk never crashes `onCreate()`.
+- Covers three Low findings from `security-assessment-report/13-ldh-companion.md`:
+  1. Strict pinning (`api/Tls.kt`): when `phone.certificate != null`, `Tls.trusting()` must accept ONLY the pinned SHA-256 fingerprint — remove the Android system-CA fallback in `Tls.Pinned.checkServerTrusted` (throw `CertificateException("Certificate does not match pinned fingerprint")` on mismatch) and in the `HostnameVerifier` (`leafOf(session)?.let(::fingerprint) == pinned` only). Unpinned phones (`phone.certificate == null`) still use `plain` and trust system CAs normally.
+  2. HTTPS-only Cloudflare Access headers (`api/PhoneClient.kt`): in `ask()`, attach `CF-Access-Client-Id` and `CF-Access-Client-Secret` ONLY when `url.isHttps && phone.accessId != null && phone.accessSecret != null`. Note that `PhoneClientTest.kt:52-59` currently tests `CF-Access-Client-*` against plain HTTP `MockWebServer`; update `PhoneClientTest.kt` to assert those headers are NOT sent over `http://` and add an HTTPS assertion in `TlsTest.kt` proving they ARE sent over `https://`.
+  3. Backup restore confirmation (`data/BackupFile.kt`, `ui/BackupCard.kt`): in LazyDroidHost backup JSON (`SiteSettings`), the field names are `allowUnsigned: Boolean`, `temporary: Boolean` (NOT `temporaryAddress`), `localNetwork: Boolean`, `https: Boolean`, and `runner: Int`.
+     - Format `BackupFile.Site.title` as `"${repo ?: "New website"} (port $port)"` so full `owner/name` or `git.host/owner/name` is shown.
+     - Format removed sites in `consequences()` using `"${it.repo ?: it.name} (port ${it.port})"` instead of `it.name`.
+     - Add plain-language warnings in `consequences()` when any site in the backup has:
+       - `allowUnsigned`: `"Allows unsigned web apps for <titles>: whoever can publish there can run a program on $phone."`
+       - `temporary`: `"Opens a public temporary address for <titles>."`
+       - `localNetwork && !https`: `"Opens to the local network without HTTPS for <titles>."`
+       - Shared Runners (`backup.sites.filter { it.runner > 0 }.groupBy { it.runner }.filterValues { it.size > 1 }`): `"Shares a Runner between <grouped titles>: those web apps can read each other's data and secrets."`
+     - Make `consequences` `internal` so `BackupFileTest.kt` can test it directly.
+- Never edit `design/`.
 
 ## Scope
-- In: `app/src/main/java/io/github/lazydroidhost/companion/data/NetworkGate.kt` (new), `app/src/main/java/io/github/lazydroidhost/companion/CompanionApp.kt`, `app/src/test/java/io/github/lazydroidhost/companion/NetworkGateTest.kt` (new)
-- Out: `design/`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/io/github/lazydroidhost/companion/ui/`, `app/src/main/java/io/github/lazydroidhost/companion/api/`, `README.md`, `DOX.md`
+- In: `app/src/main/java/io/github/lazydroidhost/companion/api/Tls.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`, `app/src/main/java/io/github/lazydroidhost/companion/api/PhoneClient.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`, `app/src/main/java/io/github/lazydroidhost/companion/data/BackupFile.kt`, `app/src/main/java/io/github/lazydroidhost/companion/ui/BackupCard.kt`, `app/src/test/java/io/github/lazydroidhost/companion/BackupFileTest.kt`
+- Out: `design/**`, `app/src/main/java/io/github/lazydroidhost/companion/ui/ConnectScreen.kt`, `DOX.md`, `README.md`
 
 ## Sub-tasks
-1. [done] Create `data/NetworkGate.kt` implementing per-phone, per-address, per-network in-memory approval for `Address.isOpen` phones — done when: `:app:compileDebugKotlin` succeeds.
-2. [done] Wire `openNetworks` and `ConnectivityManager.registerDefaultNetworkCallback` (`network: StateFlow<Long?>`) into `CompanionApp.kt` without adding any manifest permission — done when: `:app:compileDebugKotlin` succeeds.
-3. [done] Create `NetworkGateTest.kt` covering: `https://` and `http://127.0.0.1` always allowed (including `network == null`), `http://` LAN phone paused on cold start, approved on current network (and not for another phone), immediately paused on network handle change or `network == null`, invalidated when address changes, and cleared on `forget(id)` — done when: `NetworkGateTest` passes cleanly.
+1. [done] Update `api/Tls.kt` so `Tls.trusting()` and `Tls.Pinned` accept ONLY the pinned certificate fingerprint (no system-CA fallback when `pinned` is set), and update `TlsTest.kt` (`nobodyHasToCompareWhatAndroidTrusts` + a dedicated strict-pinning test) to verify that a pinned phone refuses even a CA-trusted certificate with another fingerprint while unpinned phones still accept CA-trusted certificates. Also verify in `TlsTest.kt` that `CF-Access-Client-Id` and `CF-Access-Client-Secret` ARE sent over `https://`. — done when: `TlsTest` passes.
+2. [done] Update `api/PhoneClient.kt` `ask()` so `CF-Access-Client-Id` and `CF-Access-Client-Secret` are attached only when `url.isHttps`, and update `PhoneClientTest.kt` to assert those headers are omitted over `http://` (keeping the newline-rejection test working via `key` or HTTPS URL so secret-header sanitization remains tested). — done when: `PhoneClientTest` passes.
+3. [done] Update `data/BackupFile.kt` (`Site` fields `allowUnsigned`, `temporary`, `localNetwork`, `https`, `runner`, and full `"${repo ?: "New website"} (port $port)"` in `title`) and `ui/BackupCard.kt` (`internal fun consequences(...)` showing full repo for removed sites plus warnings for `allowUnsigned`, `temporary`, `localNetwork && !https`, and shared `runner > 0`). Update and expand `BackupFileTest.kt` to test full repo display (including git server host), removed-site full repo display, and every security-flag warning (and confirm clean backups omit the warnings). — done when: `BackupFileTest` passes.
 
 ## Verify
 ```sh
-ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}" ./gradlew :app:testDebugUnitTest --tests "io.github.lazydroidhost.companion.NetworkGateTest"
+ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}" ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
 ```
 
 ## Escalate when
-- `ConnectivityManager.registerDefaultNetworkCallback` or `networkHandle` triggers any API-level lint error for minSdk 28 → stop, set `Status: needs-human — reason: <exact error>`
-- Existing tests fail after editing `CompanionApp.kt` → stop, set `Status: needs-human — reason: <test name and failure>`
+- Any existing test in `PhoneClientTest.kt`, `TlsTest.kt`, or `BackupFileTest.kt` depends on an invariant that conflicts with strict pinning or HTTPS-only Access headers → stop, set `Status: needs-human — reason: <exact test name and conflict>`.
 
 ## Log
 - (append-only, one line per event)
-- sub-task 1: created `data/NetworkGate.kt` (`approvals`, `allowed`, `approve`, `forget`; nested `NetworkGate.Approved`)
-- sub-task 2: added `openNetworks`, `network` and `watchNetwork()` to `CompanionApp.kt`; if registration fails, `network` becomes null, so `http://` phones stay paused (choice of the executor: the phase only asked for `runCatching`)
-- sub-task 3: created `NetworkGateTest.kt` with 7 tests
-- for the planner: while a VPN is the default network, a change of the Wi-Fi below it may keep the same handle, so an approval could carry over (reasoned, not tested)
+- sub-task 1: Tls.Pinned and its hostname verifier accept only the pinned fingerprint; TlsTest has aComparedCertificateIsTheOnlyOne and checks CF-Access headers over https
+- sub-task 2: ask() attaches the CF-Access headers only with url.isHttps; PhoneClientTest asserts they are absent over http, and tests newline rejection with the key over http and the secret over https
+- sub-task 3: BackupFile.Site reads the security flags and shows the whole repository; consequences() is internal, names whole repositories for removed sites and warns about unsigned apps, temporary addresses, local network without HTTPS and shared Runners (one line per Runner)
+- phase verified and closed
 
 ## Evidence
 - (append-only: command → observed result)
-- sub-task 1: `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL
-- sub-task 2: `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL; `git status` shows `AndroidManifest.xml` unchanged
-- sub-task 3 and Verify: `./gradlew :app:testDebugUnitTest --tests "io.github.lazydroidhost.companion.NetworkGateTest"` → BUILD SUCCESSFUL; 7 tests, 0 failures, 0 errors, 0 skipped
-- extra, for "Escalate when": `./gradlew testDebugUnitTest lintDebug` → BUILD SUCCESSFUL; 64 app tests, 0 failures; no `NewApi` issue, and none in `CompanionApp.kt` or `NetworkGate.kt`
-- not tested: the network callback on a device or emulator
+- `./gradlew --no-daemon :app:testDebugUnitTest --tests '*TlsTest'` → BUILD SUCCESSFUL; TlsTest tests=8 failures=0 errors=0 skipped=0
+- `./gradlew --no-daemon :app:testDebugUnitTest --tests '*PhoneClientTest' --tests '*TlsTest'` → BUILD SUCCESSFUL; PhoneClientTest tests=17 failures=0 errors=0; TlsTest tests=8 failures=0 errors=0
+- `./gradlew --no-daemon :app:testDebugUnitTest --tests '*BackupFileTest'` → BUILD SUCCESSFUL; BackupFileTest tests=8 failures=0 errors=0
+- Verify: `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` → exit 0, BUILD SUCCESSFUL; 68 tests, 0 failures, 0 errors, 0 skipped; lint reports 3 warnings, none in a file of this phase (OldTargetApi, InsecureBaseConfiguration, DataExtractionRules)

@@ -33,6 +33,7 @@ import io.github.lazydroidhost.design.Symbol
 /** The form for what a web app wants to know. The same as in LazyDroidHost, except that the phone checks the values. */
 @Composable
 internal fun AppSettingsCard(site: Site, asked: AppSettings, remote: Remote) {
+    if (asked.settings.any { it.secret }) KeepScreenPrivate()
     // Only until it's saved, and never in the saved state of the screen: some of it is secret.
     val typed = remember(remote, site.id, asked.version) { mutableStateMapOf<String, String>() }
     val focus = LocalFocusManager.current

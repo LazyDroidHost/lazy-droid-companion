@@ -228,10 +228,14 @@ When the owning doc lies inside a nested root, make the update there — but say
 - Older and newer versions of LazyDroidHost have to work with it. Every field in `api/Models.kt` has a default, and unknown ones are ignored. What an older one can't do, the app says so.
 - The keys and Access secrets of the phones are stored only through `data/SecretBox.kt`. They never go into logs, error messages, `toString`, backups, or the saved state of a screen.
 - The key never follows a redirect: Cloudflare Access redirects to another server.
-- With HTTPS, nothing is sent before the certificate is trusted, not even the path. Trusted is what Android trusts for that address, or exactly the certificate whose fingerprint the user has compared (`Phone.certificate`). That one is good for this phone only. When it changes, the app stops, says so, and asks again only when the user edits the phone. All of this is in `api/Tls.kt`: no other code may accept a certificate.
+- With HTTPS, nothing is sent before the certificate is trusted, not even the path. Without a saved fingerprint, trusted is what Android trusts for that address. Once the user has compared a fingerprint (`Phone.certificate`), only exactly that certificate is trusted for this phone, and no other one, not even if Android trusts it. When it changes, the app stops, says so, and asks again only when the user edits the phone. All of this is in `api/Tls.kt`: no other code may accept a certificate.
+- The Cloudflare Access headers are only sent with HTTPS. The form refuses Access with an `http` address, and `api/PhoneClient.kt` leaves the headers out without HTTPS.
+- When the user edits the address of a phone but doesn't enter all its secrets again, the app asks before it sends the saved ones to another host, or from `https` to `http` (`addressChangeWarning` in `ui/ConnectScreen.kt`). Nothing is sent before the yes. A saved certificate isn't taken along to another host.
+- A screen that shows or takes secrets calls `KeepScreenPrivate()` from `ui/PrivateScreen.kt`. It sets Android's `FLAG_SECURE`: no screenshots, no recordings, and no preview in the list of recent apps.
 - What is on the screen always belongs to the phone whose name is above it. Anything from a phone is kept under its `Phone` object, and is gone when another one is in use.
 - Use the words of `ldh`: a phone is "in use", has a name, or else goes by its address. The rules for names (`Phones.problem`) and addresses (`Address.parse`) are those of `ldh`: change them in both. Names are free-form, but can't be mistaken for an address or an option of a command. After the phone in use is forgotten, the user chooses if several are left.
 - Before something is removed or replaced on a phone, the question names that phone.
+- Before a restore, the app says all that the backup would do: what comes, with the whole name of each repository, what is removed, and what gets less safe. That is unsigned web apps, public temporary addresses, the local network without HTTPS, and web apps that share a Runner (`consequences` in `ui/BackupCard.kt`). A new setting in the backup that makes a phone less safe needs a warning there too.
 - A change is sent only once, never again by itself: a website could be added twice. If there is no answer, the app says that it isn't sure. The phone checks the values, and what it says is shown as it is.
 - The app updates itself from the releases of this repository. It finds them by the tag and the name of the file, `ldh-companion-<tag>.apk`, which `.github/workflows/release.yml` sets: never change either. Android refuses a file with another signature.
 - An update by itself never comes while somebody looks at the app, because it closes the app. Requests to GitHub have an HTTP client of their own, which never gets anything about a phone.
@@ -258,16 +262,18 @@ When the owning doc lies inside a nested root, make the update there — but say
 ### Verification
 
 - `./gradlew testDebugUnitTest lintDebug assembleDebug`, with JDK 25.
+- GitHub Actions are pinned to the full commit SHA, with the version as a comment. Never use only a tag: somebody could move it.
 - Logic that doesn't need a device gets a unit test. `PhoneClientTest.kt` plays a phone, and `TlsTest.kt` one with HTTPS.
 - Changes to screens, storage or the connection are also tried against LazyDroidHost on emulators, with Android 9 (API 28) and Android 16 (API 36). Never on the owner's phone.
 
 ## Feature Map
 
-Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, unless they start with `app/` or `.github/`.
+Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, unless they start with `app/`, `design/`, `gradle/` or `.github/`.
 
 - **Several phones** — saves them, their names, and which one is in use. Start: `data/Phones.kt`. Files: `data/PhoneStore.kt`, `data/SecretBox.kt`, `data/Address.kt`, `data/NetworkGate.kt`, `ui/PhonesScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/PhonesTest.kt`.
-- **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`.
-- **Certificates of phones** — looks at a phone's certificate, asks the user to compare it, and then trusts exactly that one. Start: `api/Tls.kt`. Files: `api/PhoneClient.kt`, `ui/ConnectScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`.
+- **Connect to a phone** — the form for the address and key, which tries them out before it saves them. Asks before saved secrets go to another address. Start: `ui/ConnectScreen.kt`. Files: `ui/PhonesScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/ConnectGuardTest.kt`.
+- **Private screens** — no screenshots, recordings or previews of screens with secrets (`FLAG_SECURE`). Start: `ui/PrivateScreen.kt`. Files: `ui/ConnectScreen.kt`, `ui/AppSettingsCard.kt`.
+- **Certificates of phones** — looks at a phone's certificate, asks the user to compare it, and then trusts only that one. Start: `api/Tls.kt`. Files: `api/PhoneClient.kt`, `ui/ConnectScreen.kt`, `app/src/test/java/io/github/lazydroidhost/companion/TlsTest.kt`.
 - **Changes** — adds, installs, changes and removes websites, and changes the settings of LazyDroidHost. Start: `ui/Remote.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `ui/SettingsScreen.kt`, `api/PhoneClient.kt`.
 - **Where websites come from** — GitHub's releases or a branch on a git server, and the servers that are on the phone. Start: `ui/SourceForm.kt`. Files: `ui/SiteSettings.kt`, `ui/SettingsScreen.kt`, `api/Models.kt`, `data/BackupFile.kt`.
 - **Connection** — requests, and what went wrong in words for people. Start: `api/PhoneClient.kt`. Files: `api/Models.kt`, `app/src/main/res/xml/network_security_config.xml`, `app/src/test/java/io/github/lazydroidhost/companion/PhoneClientTest.kt`.
@@ -277,10 +283,11 @@ Paths are relative to `app/src/main/java/io/github/lazydroidhost/companion/`, un
 - **Look** — auto, dark or light, chosen under Settings. Start: `ui/SettingsScreen.kt`. Files: `ui/MainActivity.kt`, `design/`, `app/src/main/res/values-night/`.
 - **Updates of this app** — looks for new versions, also while the app is closed, and installs them. Start: `update/AppUpdater.kt`. Files: `update/`, `CompanionApp.kt`, `ui/UpdateCards.kt`, `app/src/main/AndroidManifest.xml`, `app/src/test/java/io/github/lazydroidhost/companion/update/`.
 - **Settings of web apps** — the form for what a web app wants to know. Start: `ui/AppSettingsCard.kt`. Files: `ui/SiteSettings.kt`, `ui/SiteScreen.kt`, `api/Models.kt`.
-- **Backup** — saves a phone's settings to a file, and says what a restore would do before it does it. Start: `ui/BackupCard.kt`. Files: `data/BackupFile.kt`, `app/src/test/java/io/github/lazydroidhost/companion/BackupFileTest.kt`.
+- **Backup** — saves a phone's settings to a file, and says what a restore would do, and what gets less safe, before it does it. Start: `ui/BackupCard.kt`. Files: `data/BackupFile.kt`, `app/src/test/java/io/github/lazydroidhost/companion/BackupFileTest.kt`.
 - **Logs** — what happened to the app and each website, also live, and deleting them. Start: `ui/LogView.kt`. Files: `ui/Formats.kt`.
 - **Screens** — the menu, the header with the phone switcher, and the way back. Start: `ui/AppScreen.kt`. Files: `ui/`.
 - **Checks and signed releases** — tests, lint and a debug APK for each pull request; a signed APK for each tag. Start: `.github/workflows/release.yml`. Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
+- **Checksums of dependencies** — Gradle refuses a library or plugin whose SHA-256 isn't in the list. After changing a version, write the list again with `--write-verification-metadata sha256`. That only adds `aapt2` for the computer it runs on, so add the checksum of the Linux one by hand, or CI fails. Start: `gradle/verification-metadata.xml`. Files: `gradle/libs.versions.toml`, `gradle/wrapper/gradle-wrapper.properties`.
 
 ## Child DOX Index
 
